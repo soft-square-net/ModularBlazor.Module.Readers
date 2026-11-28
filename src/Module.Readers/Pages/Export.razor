@@ -1,0 +1,315 @@
+@page "/readers"
+@page "/readers/export"
+@inherits ReadersPageBase
+
+@*
+  What went to the public side: counts, the resync, and one row per post. "Send as breaking" is a person's explicit
+  choice of one published post and one of its languages, confirmed before it goes.
+*@
+
+<PageHeader Title="@L["Public export"]" />
+
+<div class="mud-container rd-page">
+  <header class="rd-header">
+    <p class="mud-typography mud-typography-body1 rd-muted">@L["Published posts are sent, one way, to the public Readers service. Drafts are never sent."]</p>
+    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Refresh"]</button>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rd-alert rd-error" role="alert">@Error</p>
+  }
+
+  @if (_status is null)
+  {
+    <p class="mud-typography mud-typography-body2 rd-muted">@(Busy ? L["Loading…"] : L["The export's state could not be read."])</p>
+  }
+  else
+  {
+    @if (!_status.SiteConfigured)
+    {
+      <p class="mud-typography mud-typography-body2 rd-alert" role="status">
+        <span>@L["Nothing is exported until the site settings are saved."]</span>
+        @if (_status.CanAdminister)
+        {
+          <a class="mud-link mud-primary-text" href="readers/settings">@L["Site settings"]</a>
+        }
+      </p>
+    }
+
+    <div class="rd-counts">
+      @foreach (var (label, count) in Counts())
+      {
+        <div class="mud-paper mud-elevation-1 rd-count">
+          <p class="mud-typography mud-typography-body2 rd-muted">@label</p>
+          <p class="mud-typography mud-typography-h5">@count</p>
+        </div>
+      }
+    </div>
+
+    @if (_status.CanAdminister || _status.Resync is not null)
+    {
+      <section class="mud-paper mud-elevation-1 rd-card">
+        <h2 class="mud-typography mud-typography-h6">@L["Resync"]</h2>
+        <p class="mud-typography mud-typography-body2 rd-muted">@L["Sends every published post again, a few at a time. Use it after changing the site's languages, or when the public side lost data."]</p>
+        @if (_status.Resync is { } run)
+        {
+          <p class="mud-typography mud-typography-body2">
+            @L["Started {0}: {1} posts queued, {2} still waiting.", When(run.StartedAt), run.Queued, run.Waiting]
+            @(run.Scanning ? L["Still looking for published posts."] : run.Waiting == 0 ? L["Finished."] : "")
+          </p>
+          @if (run.Problem is "denied")
+          {
+            <p class="mud-typography mud-typography-body2 rd-alert" role="status">@L["Content's event feed could not be read: the service account needs content.events for the whole tenant. Only the posts already known were queued."]</p>
+          }
+          else if (run.Problem is not null)
+          {
+            <p class="mud-typography mud-typography-body2 rd-alert" role="status">@L["Content did not answer; the resync goes on when it does."]</p>
+          }
+        }
+        @if (_status.CanAdminister && _status.SiteConfigured)
+        {
+          <div class="rd-actions">
+            @if (_confirmingResync)
+            {
+              <span role="alert">@L["Send every published post again?"]</span>
+              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ResyncAsync" disabled="@Busy">@L["Start the resync"]</button>
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _confirmingResync = false">@L["Cancel"]</button>
+            }
+            else
+            {
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _confirmingResync = true"
+                      disabled="@(Busy || _status.Resync is { } r && (r.Scanning || r.Waiting > 0))">@L["Resync"]</button>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <section class="mud-paper mud-elevation-1 rd-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Posts"]</h2>
+      <div class="rd-filters" role="group" aria-label="@L["Show"]">
+        @foreach (var (value, label) in Filters())
+        {
+          <button type="button" aria-pressed="@(_filter == value ? "true" : "false")"
+                  class="mud-button-root @(_filter == value ? "mud-button-filled" : "mud-button-outlined") mud-button-primary mud-button-small"
+                  @onclick="() => FilterAsync(value)" disabled="@Busy">@label</button>
+        }
+      </div>
+
+      @if (_items.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 rd-muted">@(Busy ? L["Loading…"] : L["No post here."])</p>
+      }
+      else
+      {
+        <div class="rd-table-scroll">
+          <table class="rd-table">
+            <thead><tr><th>@L["Post"]</th><th>@L["State"]</th><th>@L["Languages"]</th><th>@L["Last sent"]</th><th>@L["Actions"]</th></tr></thead>
+            <tbody>
+              @foreach (var post in _items)
+              {
+                <tr @key="post.PostId">
+                  <td>
+                    <p><bdi>@(post.Title ?? L["Post {0}", post.PostId])</bdi></p>
+                    @if (post.Permalink is not null)
+                    {
+                      <p class="mud-typography mud-typography-caption rd-muted"><bdi dir="ltr">@post.Permalink</bdi></p>
+                    }
+                  </td>
+                  <td>
+                    <p><span class="rd-chip @(post.Status == "Published" ? "rd-live" : "")">@StatusText(post.Status)</span></p>
+                    @if (post.Pending)
+                    {
+                      <p><span class="rd-chip @(post.Attempts > 0 ? "rd-failing" : "rd-waiting")">@QueueText(post)</span></p>
+                    }
+                    @if (post.LastError is not null)
+                    {
+                      <p class="mud-typography mud-typography-caption rd-problem" dir="auto">@post.LastError</p>
+                    }
+                    @if (post.Warnings is not null)
+                    {
+                      <p class="mud-typography mud-typography-caption rd-problem" dir="auto">@post.Warnings</p>
+                    }
+                  </td>
+                  <td><bdi dir="ltr">@string.Join(", ", post.Cultures)</bdi></td>
+                  <td><bdi dir="ltr">@When(post.LastExportedAt)</bdi></td>
+                  <td>
+                    <div class="rd-actions">
+                      @if (_status.CanAdminister && _status.SiteConfigured)
+                      {
+                        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
+                                @onclick="() => ExportAsync(post)" disabled="@Busy">@L["Export again"]</button>
+                      }
+                      @if (_status.CanSendBreaking && post.Status == "Published")
+                      {
+                        <button type="button" class="mud-button-root mud-button-outlined mud-button-error mud-button-small"
+                                @onclick="() => OpenBreakingAsync(post)" disabled="@Busy">@L["Send as breaking"]</button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+                @if (_breaking == post.PostId)
+                {
+                  <tr @key="@($"breaking-{post.PostId}")">
+                    <td colspan="5">
+                      <div class="rd-panel" role="group" aria-label="@L["Send as breaking"]">
+                        <p class="mud-typography mud-typography-subtitle1">@L["Send as breaking news: {0}", post.Title ?? ""]</p>
+                        <p class="mud-typography mud-typography-body2">@L["Readers are told at once. It cannot be taken back."]</p>
+                        <div class="rd-actions">
+                          <label for="rd-breaking-culture">@L["Language"]</label>
+                          <select id="rd-breaking-culture" class="mud-input-slot" @bind="_culture">
+                            @foreach (var culture in post.Cultures)
+                            {
+                              <option value="@culture">@culture</option>
+                            }
+                          </select>
+                          <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-medium"
+                                  @onclick="() => SendBreakingAsync(post)" disabled="@(Busy || _culture.Length == 0)">@L["Send now"]</button>
+                          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium"
+                                  @onclick="() => _breaking = null">@L["Cancel"]</button>
+                        </div>
+                        @if (_history.Count > 0)
+                        {
+                          <p class="mud-typography mud-typography-subtitle2">@L["Sent before"]</p>
+                          <ul class="rd-history">
+                            @foreach (var sent in _history)
+                            {
+                              <li @key="sent.Id"><bdi dir="ltr">@When(sent.SentAt)</bdi> · <bdi dir="ltr">@sent.Culture</bdi> · <bdi>@sent.SentBy</bdi> · <bdi>@sent.Title</bdi></li>
+                            }
+                          </ul>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (_total > PageSize)
+      {
+        <div class="rd-pager">
+          <span class="mud-typography mud-typography-body2 rd-muted">@L["Page {0} of {1} ({2} items)", _page, LastPage, _total]</span>
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
+                  @onclick="() => GoAsync(_page - 1)" disabled="@(Busy || _page <= 1)">@L["Previous"]</button>
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small"
+                  @onclick="() => GoAsync(_page + 1)" disabled="@(Busy || _page >= LastPage)">@L["Next"]</button>
+        </div>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private const int PageSize = 25;
+
+  private StatusDto? _status;
+  private IReadOnlyList<ExportDto> _items = [];
+  private IReadOnlyList<BreakingDto> _history = [];
+  private string _filter = "All";
+  private int _page = 1;
+  private int _total;
+  private bool _confirmingResync;
+  private int? _breaking;
+  private string _culture = "";
+
+  private int LastPage => Math.Max(1, (_total + PageSize - 1) / PageSize);
+
+  private (string Label, int Count)[] Counts() =>
+  [
+    (L["Public"], _status!.Published),
+    (L["Removed"], _status.Removed),
+    (L["Waiting"], _status.Pending),
+    (L["Failing"], _status.Failing)
+  ];
+
+  private (string Value, string Label)[] Filters() =>
+  [
+    ("All", L["All"]),
+    ("Published", L["Public"]),
+    ("Removed", L["Removed"]),
+    ("Pending", L["Waiting"]),
+    ("Failing", L["Failing"])
+  ];
+
+  private string StatusText(string status) => status switch
+  {
+    "Published" => L["Public"],
+    "Removed" => L["Removed"],
+    "NotPublic" => L["Not public"],
+    _ => L["Not sent yet"]
+  };
+
+  private string QueueText(ExportDto post) =>
+    post.Attempts > 0 ? L["Failed {0} times; next try {1}", post.Attempts, When(post.NextAttemptAt)]
+    : post.Resync ? L["Waiting for the resync"]
+    : L["Waiting"];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await ReloadAsync();
+  }
+
+  private Task ReloadAsync() => RunAsync(LoadAsync, toast: false);
+
+  private async Task LoadAsync()
+  {
+    _status = await Api.GetStatusAsync();
+    var posts = await Api.ListExportsAsync(_filter, _page, PageSize);
+    _items = posts.Items;
+    _total = posts.Total;
+  }
+
+  private Task FilterAsync(string filter)
+  {
+    _filter = filter;
+    return GoAsync(1);
+  }
+
+  private Task GoAsync(int page)
+  {
+    _page = page;
+    _breaking = null;
+    return ReloadAsync();
+  }
+
+  private async Task ExportAsync(ExportDto post)
+  {
+    if (await RunAsync(async () => await Api.ExportPostAsync(post.PostId)))
+    {
+      await MudTail.ToastAsync(L["The post is queued."], "success");
+      await ReloadAsync();
+    }
+  }
+
+  private async Task ResyncAsync()
+  {
+    _confirmingResync = false;
+    if (await RunAsync(async () => await Api.StartResyncAsync()))
+    {
+      await MudTail.ToastAsync(L["The resync started."], "success");
+      await ReloadAsync();
+    }
+  }
+
+  private async Task OpenBreakingAsync(ExportDto post)
+  {
+    _breaking = post.PostId;
+    _culture = post.Cultures.Count > 0 ? post.Cultures[0] : "";
+    _history = [];
+    await RunAsync(async () => _history = (await Api.GetExportAsync(post.PostId)).Breaking);
+  }
+
+  private async Task SendBreakingAsync(ExportDto post)
+  {
+    if (await RunAsync(async () => await Api.SendBreakingAsync(post.PostId, new BreakingRequest { Culture = _culture })))
+    {
+      _breaking = null;
+      await MudTail.ToastAsync(L["Sent as breaking news."], "success");
+      await ReloadAsync();
+    }
+  }
+}

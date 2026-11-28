@@ -1,0 +1,113 @@
+using System.Text.Json;
+
+namespace soft.square.net.WebApi.Modules.Readers.UseCases.Ports;
+
+// What the exporter reads from the other modules, over their HTTP APIs through the gateway. The records hold only the
+// fields it uses, so those modules can grow their answers freely; no package of theirs is referenced.
+
+/// <summary>
+/// Content's <c>GET /public/{publicId}?culture=</c>: the immutable published snapshot, as an anonymous reader gets it.
+/// </summary>
+public sealed record PublishedPost(
+    int Id, string PublicId, string PostKind, string CategoryId, string Title, DateTimeOffset PublishedAt, string SchemaId,
+    int SchemaVersion, JsonElement Document, IReadOnlyList<string>? Languages, IReadOnlyList<string>? ServedLanguages,
+    string? UrlPrefix, string? CanonicalPath, string? Body = null);
+
+public interface IPublishedContent
+{
+    /// <summary>
+    /// The published snapshot, read anonymously; null only when Content itself says there is none. Anything else (an
+    /// unreachable or unrouted Content, an error) throws <see cref="SourceUnavailableException"/>: it must never be read
+    /// as "unpublished".
+    /// </summary>
+    Task<PublishedPost?> GetAsync(string publicId, string? culture, CancellationToken ct);
+}
+
+public enum SourceStatus
+{
+    Ok,
+    /// <summary>The module says there is no such thing, or is not installed.</summary>
+    NotFound,
+    /// <summary>The service client may not read it, or none is configured.</summary>
+    Denied
+}
+
+/// <summary>An answer the export can go on without; other failures throw <see cref="SourceUnavailableException"/>.</summary>
+public sealed record SourceAnswer<T>(SourceStatus Status, T? Value = default)
+{
+    public static SourceAnswer<T> Ok(T value) => new(SourceStatus.Ok, value);
+    public static SourceAnswer<T> NotFound { get; } = new(SourceStatus.NotFound);
+    public static SourceAnswer<T> Denied { get; } = new(SourceStatus.Denied);
+}
+
+/// <summary>A module could not be asked: the export is tried again later.</summary>
+public sealed class SourceUnavailableException(string source, string reason, Exception? inner = null)
+    : Exception($"{source} could not be read: {reason}", inner);
+
+/// <summary>A name in the languages its owner keeps; <see cref="Default"/> when there is no other.</summary>
+public sealed record LocalName(string Default, string? En = null, string? Ar = null)
+{
+    public string In(string culture)
+    {
+        var language = culture.Split('-', 2)[0].ToLowerInvariant();
+        var name = language == "ar" ? Ar : language == "en" ? En : null;
+        return string.IsNullOrWhiteSpace(name) ? Default : name;
+    }
+}
+
+/// <summary>How a post is filed (Content's post detail). Only these facts are read from it, never its text.</summary>
+public sealed record PostFiling(string PublicId, string CategoryId, IReadOnlyList<string> Categories, Guid? UnitId);
+
+/// <summary>A post id and state of one row of Content's event feed.</summary>
+public sealed record FeedRow(long Id, string Type, int? PostId, string? PostState);
+
+public sealed record FeedSlice(IReadOnlyList<FeedRow> Events, long Last, bool More);
+
+public interface IContentRecords
+{
+    Task<SourceAnswer<PostFiling>> GetFilingAsync(int postId, CancellationToken ct);
+
+    /// <summary>The categories' names, by id.</summary>
+    Task<SourceAnswer<IReadOnlyDictionary<string, LocalName>>> CategoryNamesAsync(CancellationToken ct);
+
+    /// <summary>Content's event feed after an event id (needs <c>content.events</c> for the whole tenant).</summary>
+    Task<SourceAnswer<FeedSlice>> ReadFeedAsync(long after, int take, CancellationToken ct);
+}
+
+/// <summary>One value of a published field version: what it holds and what it means.</summary>
+public sealed record FieldValue(string Key, string Kind, string? SchemaProperty);
+
+public sealed record FieldShape(string Key, int Version, IReadOnlyList<FieldValue> Values);
+
+public interface INameSources
+{
+    /// <summary>DynamicFields' published field version, which says which values are files, keywords and terms.</summary>
+    Task<SourceAnswer<FieldShape>> FieldAsync(string key, int version, CancellationToken ct);
+
+    /// <summary>Keywords' concept names in a language, by id; unknown ids are left out.</summary>
+    Task<SourceAnswer<IReadOnlyDictionary<int, string>>> KeywordLabelsAsync(IReadOnlyCollection<int> ids, string language, CancellationToken ct);
+
+    /// <summary>Taxonomies' term names, by id.</summary>
+    Task<SourceAnswer<IReadOnlyDictionary<int, string>>> TermNamesAsync(IReadOnlyCollection<int> ids, CancellationToken ct);
+
+    /// <summary>A unit's names, from Organization's replica in this deployment.</summary>
+    Task<SourceAnswer<LocalName>> UnitNameAsync(Guid unitId, CancellationToken ct);
+}
+
+public interface IDesignViews
+{
+    /// <summary>
+    /// ContentDesigner's anonymous render of the published post under its published design: not found when it has none,
+    /// denied when ContentDesigner does not answer anonymous readers here (it is not installed).
+    /// </summary>
+    Task<SourceAnswer<string>> RenderAsync(string publicId, string culture, bool amp, CancellationToken ct);
+}
+
+public interface IPublicMedia
+{
+    /// <summary>
+    /// The file's public URL, only when Storage serves it to anyone (it is in a public folder); null otherwise. A private
+    /// file's address never leaves the deployment.
+    /// </summary>
+    Task<string?> UrlAsync(string tenantId, Guid fileId, CancellationToken ct);
+}
