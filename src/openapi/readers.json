@@ -1,0 +1,663 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Readers",
+    "description": "Sends published posts, one way, to the public Readers service. Drafts never leave.",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/readers/status": {
+      "get": {
+        "tags": [
+          "Readers"
+        ],
+        "summary": "The export at a glance, and what the caller may do.",
+        "operationId": "Readers_GetStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/readers/posts": {
+      "get": {
+        "tags": [
+          "Readers"
+        ],
+        "summary": "The posts the export knows (filter: All, Published, Removed, Pending, Failing), the latest queued first.",
+        "operationId": "Readers_ListExports",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/readers/posts/{postId}": {
+      "get": {
+        "tags": [
+          "Readers"
+        ],
+        "summary": "One post's export state and the breaking news sent of it.",
+        "operationId": "Readers_GetExport",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/readers/posts/{postId}/export": {
+      "post": {
+        "tags": [
+          "Readers"
+        ],
+        "summary": "Queue one post again. Only what Content serves as published is sent.",
+        "operationId": "Readers_ExportPost",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/readers/posts/{postId}/breaking": {
+      "post": {
+        "tags": [
+          "Readers"
+        ],
+        "summary": "Send one published post to readers as breaking news. Only a person does this: nothing sends it by itself.",
+        "operationId": "Readers_SendBreaking",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BreakingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreakingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/readers/resync": {
+      "post": {
+        "tags": [
+          "Readers"
+        ],
+        "summary": "Send every published post of the tenant again, a few at a time.",
+        "operationId": "Readers_StartResync",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResyncDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/readers/settings": {
+      "get": {
+        "tags": [
+          "Readers"
+        ],
+        "summary": "The site's settings; configured is false until they are first saved.",
+        "operationId": "Readers_GetSite",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Readers"
+        ],
+        "summary": "Save the site's settings and send them to the public side. The first save switches the export on.",
+        "operationId": "Readers_SaveSite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BreakingDto": {
+        "required": [
+          "id",
+          "culture",
+          "title",
+          "url",
+          "sentAt",
+          "sentBy"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentBy": {
+            "type": "string"
+          }
+        }
+      },
+      "BreakingRequest": {
+        "required": [
+          "culture"
+        ],
+        "type": "object",
+        "properties": {
+          "culture": {
+            "type": "string"
+          }
+        }
+      },
+      "ExportDetailDto": {
+        "required": [
+          "export",
+          "breaking"
+        ],
+        "type": "object",
+        "properties": {
+          "export": {
+            "$ref": "#/components/schemas/ExportDto"
+          },
+          "breaking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreakingDto"
+            }
+          }
+        }
+      },
+      "ExportDto": {
+        "required": [
+          "postId",
+          "publicId",
+          "status",
+          "title",
+          "permalink",
+          "cultures",
+          "lastExportedAt",
+          "pending",
+          "resync",
+          "attempts",
+          "nextAttemptAt",
+          "lastError",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publicId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "permalink": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cultures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastExportedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "resync": {
+            "type": "boolean"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nextAttemptAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warnings": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ExportPageDto": {
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResyncDto": {
+        "required": [
+          "startedAt",
+          "scanning",
+          "scanFinishedAt",
+          "queued",
+          "waiting",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scanning": {
+            "type": "boolean"
+          },
+          "scanFinishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "queued": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SiteDto": {
+        "required": [
+          "configured",
+          "name",
+          "hosts",
+          "defaultCulture",
+          "cultures",
+          "cdnPurgeKind",
+          "version",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultCulture": {
+            "type": "string"
+          },
+          "cultures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cdnPurgeKind": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "SiteRequest": {
+        "required": [
+          "name",
+          "hosts",
+          "defaultCulture",
+          "cultures",
+          "cdnPurgeKind",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultCulture": {
+            "type": "string"
+          },
+          "cultures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cdnPurgeKind": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "StatusDto": {
+        "required": [
+          "siteConfigured",
+          "published",
+          "removed",
+          "pending",
+          "failing",
+          "resync",
+          "canAdminister",
+          "canSendBreaking"
+        ],
+        "type": "object",
+        "properties": {
+          "siteConfigured": {
+            "type": "boolean"
+          },
+          "published": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "resync": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ResyncDto"
+              }
+            ]
+          },
+          "canAdminister": {
+            "type": "boolean"
+          },
+          "canSendBreaking": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "OAuth2": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "http://localhost:5090/connect/authorize",
+            "tokenUrl": "http://localhost:5090/connect/token",
+            "scopes": {
+              "openid": "User identity",
+              "profile": "User profile",
+              "email": "User email",
+              "api": "Access to Modular WebApi",
+              "offline_access": "Refresh token"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "OAuth2": [
+        "openid",
+        "profile",
+        "email",
+        "api"
+      ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "Readers"
+    }
+  ]
+}

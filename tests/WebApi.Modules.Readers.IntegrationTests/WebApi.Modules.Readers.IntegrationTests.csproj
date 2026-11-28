@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Integration tests of Infrastructure: the ReadersDbContext mappings and the specifications against a real
+       relational database (SQLite in memory), through the platform's repositories. -->
+
+  <!-- ASP.NET Core, which the host provides to the module (the unload test configures it). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Carter" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
+    <!-- The host-shared data layer (EF Core, the platform repositories), which the module compiles against only. -->
+    <PackageReference Include="soft.square.net.WebApi.Data" Version="$(ModularBlazorPlatformVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WebApi.Modules.Readers.Infrastructure\WebApi.Modules.Readers.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Readers.UseCases\WebApi.Modules.Readers.UseCases.csproj" />
+    <!-- The unload test loads the module's own output, as the runtime does: it is built, never referenced. -->
+    <ProjectReference Include="..\..\src\WebApi.Modules.Readers.Web\WebApi.Modules.Readers.Web.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

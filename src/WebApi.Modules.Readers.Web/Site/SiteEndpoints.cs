@@ -1,0 +1,38 @@
+using soft.square.net.WebApi.Modules.Readers.Core.SiteAggregate;
+using soft.square.net.WebApi.Modules.Readers.UseCases.Site;
+
+namespace soft.square.net.WebApi.Modules.Readers.Web.Site;
+
+/// <summary>GET /settings: the site.</summary>
+public sealed class GetSite : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapGet("/settings", HandleAsync)
+            .RequirePermission(ReadersPermissions.Admin)
+            .WithName("Readers_GetSite")
+            .WithSummary("The site's settings; configured is false until they are first saved.");
+
+    private static async Task<Results<Ok<SiteDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new GetSiteQuery(), ct)).ToOkResult();
+}
+
+/// <summary>PUT /settings: save the site and tell the public side.</summary>
+public sealed class SaveSite : IEndpoint
+{
+    /// <summary>The request body; <c>version</c> is the one that was read (0: not saved yet).</summary>
+    public sealed record SiteRequest(Dictionary<string, string> Name, List<string> Hosts, string DefaultCulture, List<string> Cultures,
+        string CdnPurgeKind, int Version);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapPut("/settings", HandleAsync)
+            .RequirePermission(ReadersPermissions.Admin)
+            .WithName("Readers_SaveSite")
+            .WithSummary("Save the site's settings and send them to the public side. The first save switches the export on.");
+
+    private static async Task<Results<Ok<SiteDto>, ProblemHttpResult>> HandleAsync(SiteRequest request, ISender sender,
+        CancellationToken ct) =>
+        (await sender.Send(new SaveSiteCommand(
+            new SiteValues(request.Name ?? [], request.Hosts ?? [], request.DefaultCulture, request.Cultures ?? [],
+                request.CdnPurgeKind),
+            request.Version), ct)).ToOkResult();
+}

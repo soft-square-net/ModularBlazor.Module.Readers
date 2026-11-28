@@ -1,0 +1,127 @@
+@page "/readers/settings"
+@inherits ReadersPageBase
+
+@*
+  The tenant's public site. Saving it the first time switches the export on. No secret is entered here: the public side
+  keeps its CDN keys in its own configuration.
+*@
+
+<PageHeader Title="@L["Site settings"]" />
+
+<div class="mud-container rd-page">
+  <header class="rd-header">
+    <p class="mud-typography mud-typography-body1 rd-muted">@L["The public site that readers see. Saving it the first time switches the export on."]</p>
+    <a class="mud-link mud-primary-text" href="readers/export">@L["Public export"]</a>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rd-alert rd-error" role="alert">@Error</p>
+  }
+
+  @if (_site is null)
+  {
+    <p class="mud-typography mud-typography-body2 rd-muted">@(Busy ? L["Loading…"] : L["The settings need readers.admin for the whole tenant."])</p>
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-1 rd-card">
+      <div class="rd-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-name-ar">@L["Site name (Arabic)"]</label>
+          <div class="mud-input-wrapper"><input id="rd-name-ar" class="mud-input-slot" dir="rtl" lang="ar" maxlength="200" @bind="_nameAr" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-name-en">@L["Site name (English)"]</label>
+          <div class="mud-input-wrapper"><input id="rd-name-en" class="mud-input-slot" dir="ltr" lang="en" maxlength="200" @bind="_nameEn" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-hosts">@L["Host names, one per line"] *</label>
+          <div class="mud-input-wrapper"><textarea id="rd-hosts" class="mud-input-slot" dir="ltr" placeholder="news.example.com" @bind="_hosts"></textarea></div>
+          <p class="mud-input-helper-text">@L["The first one is used in the posts' addresses."]</p>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-cultures">@L["Languages, separated by commas"] *</label>
+          <div class="mud-input-wrapper"><input id="rd-cultures" class="mud-input-slot" dir="ltr" placeholder="ar, en" @bind="_cultures" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-default">@L["Default language"] *</label>
+          <div class="mud-input-wrapper">
+            <select id="rd-default" class="mud-input-slot" dir="ltr" @bind="_default">
+              @foreach (var culture in Split(_cultures))
+              {
+                <option value="@culture">@culture</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-cdn">@L["CDN cache purge"]</label>
+          <div class="mud-input-wrapper">
+            <select id="rd-cdn" class="mud-input-slot" dir="ltr" @bind="_purge">
+              <option value="none">@L["None"]</option>
+              <option value="cloudflare">Cloudflare</option>
+              <option value="fastly">Fastly</option>
+            </select>
+          </div>
+          <p class="mud-input-helper-text">@L["Its keys are set on the public service, never here."]</p>
+        </div>
+      </div>
+      <p class="mud-typography mud-typography-body2 rd-muted">@L["After changing the languages or the first host name, start a resync so posts already public follow."]</p>
+      <div class="rd-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@Busy">@L["Save"]</button>
+        @if (_site.UpdatedAt is { } at)
+        {
+          <span class="mud-typography mud-typography-body2 rd-muted">@L["Last saved {0}", When(at)]</span>
+        }
+      </div>
+    </section>
+  }
+</div>
+
+@code {
+  private SiteDto? _site;
+  private string _nameAr = "";
+  private string _nameEn = "";
+  private string _hosts = "";
+  private string _cultures = "";
+  private string _default = "";
+  private string _purge = "none";
+
+  private static List<string> Split(string text) =>
+    [.. text.Split([',', '،', '\n', '\r', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await RunAsync(async () => Show(await Api.GetSiteAsync()), toast: false);
+  }
+
+  private void Show(SiteDto site)
+  {
+    _site = site;
+    _nameAr = site.Name.TryGetValue("ar", out var ar) ? ar : "";
+    _nameEn = site.Name.TryGetValue("en", out var en) ? en : "";
+    _hosts = string.Join('\n', site.Hosts);
+    _cultures = string.Join(", ", site.Cultures);
+    _default = site.DefaultCulture;
+    _purge = site.CdnPurgeKind;
+  }
+
+  private async Task SaveAsync()
+  {
+    // Names in other languages, set through the API, are kept.
+    var names = new Dictionary<string, string>(_site!.Name, StringComparer.Ordinal) { ["ar"] = _nameAr, ["en"] = _nameEn };
+    var cultures = Split(_cultures);
+    var chosen = cultures.Contains(_default, StringComparer.OrdinalIgnoreCase) ? _default : cultures.FirstOrDefault() ?? "";
+    var saved = await RunAsync(async () => Show(await Api.SaveSiteAsync(new SiteRequest
+    {
+      Name = names,
+      Hosts = Split(_hosts),
+      Cultures = cultures,
+      DefaultCulture = chosen,
+      CdnPurgeKind = _purge,
+      Version = _site.Version
+    })));
+    if (saved) await MudTail.ToastAsync(L["The site settings were saved."], "success");
+  }
+}

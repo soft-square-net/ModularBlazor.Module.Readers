@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Sdk Name="soft.square.net.ModularBlazor.Module.Sdk" />
+
+  <!--
+    Infrastructure: the tenant DbContext (Data/ReadersDbContext.cs), the entity mappings (Data/Config), the migrations,
+    one set per engine (Data/Migrations/<Provider>), the HTTP clients of the modules the export reads (Http/), which
+    implement the UseCases ports, and the export worker (Worker/). References Core and UseCases.
+    The Module SDK compiles it against WebApi.Data (EF Core, TenantDbContext, repositories), provided by the host, and
+    makes it loadable on its own (EnableDynamicLoading), which dotnet-ef needs to add migrations to this project.
+    It is not the entry assembly: WebApi.Modules.Readers.Web is.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\WebApi.Modules.Readers.Core\WebApi.Modules.Readers.Core.csproj" />
+    <!-- The ports it implements. -->
+    <ProjectReference Include="..\WebApi.Modules.Readers.UseCases\WebApi.Modules.Readers.UseCases.csproj" />
+  </ItemGroup>
+
+</Project>
