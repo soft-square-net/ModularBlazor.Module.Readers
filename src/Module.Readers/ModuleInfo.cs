@@ -8,8 +8,8 @@ using soft.square.net.ModularBlazor.Abstractions;
     NavTitle = "Readers", NavHref = "readers/export", NavOrder = 55)]
 
 // The menu (it replaces the NavTitle entry). The links have addresses of their own: the menu marks a link by prefix.
-[assembly: MenuGroup("readers", "Readers", Icon = "public", Order = 55)]
-[assembly: MenuLink("export", "Public export", "readers/export", Parent = "readers", Icon = "cloud_upload", Order = 10,
+[assembly: MenuGroup("readers", "Readers", Icon = "globe", Order = 55)]
+[assembly: MenuLink("export", "Public export", "readers/export", Parent = "readers", Icon = "upload", Order = 10,
     Permissions = new[] { "readers.read" })]
 [assembly: MenuLink("settings", "Site settings", "readers/settings", Parent = "readers", Icon = "settings", Order = 20,
     Permissions = new[] { "readers.admin" })]
