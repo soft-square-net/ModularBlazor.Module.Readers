@@ -53,6 +53,20 @@ The envelope is the platform's `IntegrationEnvelope`, with `source` = `readers`.
 | `readers.taxonomy-changed.v1` | An Organization unit that is a section was renamed |
 | `readers.site-settings-changed.v1` | The site settings were saved |
 | `readers.breaking.v1` | Someone chose **Send as breaking** |
+| `readers.concepts-changed.v1` | With each export: the labels (preferred, alternate, hidden, per language) and related ids of the post's Keywords concepts, for the public search |
+
+**For native apps** each upsert also carries:
+
+- `views.blocks`: the body as structured blocks (`{v:1, blocks:[...]}`; shape in the Readers service README, "Blocks"),
+  built from the starter blocks (`block.body`, `block.section`, `block.heading`, `block.text`, `block.paragraph`,
+  `block.quote`, `block.image`, `block.gallery`, `block.video`, `block.audio`). A paragraph's formatted HTML becomes
+  paragraphs, headings, lists and quotes with bold, italic and link spans; scripts and their text are dropped; links
+  only to http(s), mailto and site paths. A block whose file is not public is left out.
+- `readingMinutes` (about 180 words a minute in Arabic, 200 otherwise), `archived`/`archivedAt` (from Content's
+  `archivedAt` once it serves one), and `media[].sizes`: Storage's renditions of a public image (webp), smallest first.
+
+The site settings also send `branding` (logo, main and accent color) and `navigation` (sections and categories, in
+order, with names); the Settings page edits the branding, `PUT /api/readers/settings` also takes the navigation.
 
 `data.version` is a 64-bit number the module assigns (about Unix milliseconds, taken before it reads anything). It only
 grows for a post, so the receiver applies a message only when it is newer than what it has.
@@ -156,6 +170,8 @@ to the cloud, one way: see [docs/bridge.md](docs/bridge.md).
 - Content does not say which language a post's own text is in. It is sent as the site's default language when that is
   not one of the translations, else as the only language that is none.
 - A post without a public address is sent with the permalink `/p/{publicId}`.
+- Keywords sends no events: a concept's new synonym reaches the public search with the next export of a post that has
+  it, or a resync.
 
 ## Layout
 

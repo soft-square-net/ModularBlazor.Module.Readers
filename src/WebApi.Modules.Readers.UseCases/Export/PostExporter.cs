@@ -157,18 +157,49 @@ public sealed class PostExporter(
         if (still is null || still.Id != postId || still.PublishedAt != first.PublishedAt)
             throw new SourceUnavailableException("Content", "the post changed while it was being exported");
 
+        var concepts = await ConceptsAsync(context, documents, ct);
+
         var subject = ReadersEventTypes.PostSubject(context.PublicId);
         foreach (var gone in previous.Keys.Where(c => !states.ContainsKey(c)))
             events.Publish(ReadersEventTypes.DocumentRemoved,
                 new DocumentRemoved(context.PublicId, gone, version, DocumentRemoved.Unpublished), subject);
         foreach (var document in documents)
             events.Publish(ReadersEventTypes.DocumentUpserted, document, subject);
+        if (concepts is not null) events.Publish(ReadersEventTypes.ConceptsChanged, concepts, ReadersEventTypes.SiteSubject);
 
         var shown = documents.FirstOrDefault(d => d.Culture == site.DefaultCulture) ?? documents[0];
         row.Exported(version, context.PublicId, CultureStates.Write(states), shown.Title, shown.Permalink, context.Warnings,
             clock.GetUtcNow());
         await store.SaveAsync(ct);
         return ExportOutcome.Published;
+    }
+
+    /// <summary>
+    /// The labels of the post's concepts, for the public search's synonyms. Keywords has no events, so they travel with
+    /// each export (and a resync). Without them the post is still sent, with a warning.
+    /// </summary>
+    private async Task<ConceptsChanged?> ConceptsAsync(ExportContext context, List<DocumentUpserted> documents, CancellationToken ct)
+    {
+        var ids = documents.SelectMany(d => d.Keywords.Select(k => k.ConceptId)).Distinct().Take(ConceptsChanged.MaxConcepts).ToList();
+        if (ids.Count == 0) return null;
+        try
+        {
+            var answer = await names.ConceptsAsync(ids, ct);
+            if (answer.Status == SourceStatus.Denied)
+                context.Warn("Keywords' concept labels could not be read (Denied): the public search has no synonyms for this post's topics.");
+            if (answer.Value is not { Count: > 0 } found) return null;
+            return new ConceptsChanged([.. found.Select(c => new ReaderConcept(c.Id,
+                c.Labels.GroupBy(l => l.Language.Trim().ToLowerInvariant()).ToDictionary(g => g.Key, g => new ConceptLabels(
+                    [.. g.Where(l => l.Kind == "Preferred").Select(l => l.Text)],
+                    [.. g.Where(l => l.Kind == "Alternate").Select(l => l.Text)],
+                    [.. g.Where(l => l.Kind == "Hidden").Select(l => l.Text)])),
+                c.Related, c.Retired))]);
+        }
+        catch (SourceUnavailableException)
+        {
+            context.Warn("Keywords could not be reached: this post's concept labels go with its next export.");
+            return null;
+        }
     }
 
     private async Task<ExportOutcome> RemoveAsync(PostExport row, long version, CancellationToken ct)

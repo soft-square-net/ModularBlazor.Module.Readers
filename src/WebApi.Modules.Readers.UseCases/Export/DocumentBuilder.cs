@@ -38,6 +38,9 @@ internal sealed class DocumentBuilder(IContentRecords records, INameSources name
 
         var html = await ViewAsync(context, culture, amp: false, ct);
         var amp = await ViewAsync(context, culture, amp: true, ct);
+        var mediaRefs = await MediaAsync(context, title, nodes, ct);
+        var (blocks, readingMinutes) = await BlockBuilder.BuildAsync(post.Document, post.Body, culture,
+            file => PublicUrlAsync(context, file, ct));
 
         return new DocumentUpserted(
             context.PublicId, post.Id, culture, 0, post.PostKind, permalink, slug, prefix, title, summary,
@@ -46,11 +49,12 @@ internal sealed class DocumentBuilder(IContentRecords records, INameSources name
             await CategoriesAsync(context, culture, post.CategoryId, filing.Categories, ct),
             await KeywordsAsync(context, culture, nodes, ct),
             root is null ? [] : Authors(root),
-            await MediaAsync(context, title, nodes, ct),
+            mediaRefs,
             post.Document,
-            html is null && amp is null ? null : new DocumentViews(html, amp),
+            html is null && amp is null && blocks is null ? null : new DocumentViews(html, amp, blocks),
             new DocumentSeo(summary, $"https://{host}{permalink}", html is null ? null : RenderedHtml.JsonLd(html)),
-            []);
+            [],
+            post.ArchivedAt is not null, post.ArchivedAt, readingMinutes);
     }
 
     private async Task<FieldShape?> ShapeAsync(ExportContext context, DocumentParts.Node node, CancellationToken ct)
@@ -157,13 +161,23 @@ internal sealed class DocumentBuilder(IContentRecords records, INameSources name
                     var alt = DocumentParts.Text(content, "alt") ?? DocumentParts.Text(content, "alternativeHeadline")
                         ?? DocumentParts.Text(content, "caption") ?? (role == "lead" ? title : "");
                     // The root's sizes would be the post's, not the picture's.
+                    var sizes = await SizesAsync(context, file, ct);
                     result.Add(new MediaRef(ReaderIds.File(file.ToString()), url, alt,
-                        node.Root ? null : DocumentParts.Size(content, "width"),
-                        node.Root ? null : DocumentParts.Size(content, "height"), role));
+                        node.Root ? sizes?[^1].Width : DocumentParts.Size(content, "width") ?? sizes?[^1].Width,
+                        node.Root ? sizes?[^1].Height : DocumentParts.Size(content, "height") ?? sizes?[^1].Height, role,
+                        sizes));
                 }
             }
         }
         return result;
+    }
+
+    /// <summary>A public image's renditions, asked once per export; null for other files.</summary>
+    private async Task<IReadOnlyList<ImageSize>?> SizesAsync(ExportContext context, Guid file, CancellationToken ct)
+    {
+        if (context.Sizes.TryGetValue(file, out var known)) return known;
+        var sizes = await media.SizesAsync(context.TenantId, file, ct);
+        return context.Sizes[file] = sizes is { Count: > 0 } ? [.. sizes.OrderBy(s => s.Width).Select(s => new ImageSize(s.Width, s.Height, s.Url))] : null;
     }
 
     private async Task<string?> PublicUrlAsync(ExportContext context, Guid file, CancellationToken ct)

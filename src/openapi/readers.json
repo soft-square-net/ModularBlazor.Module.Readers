@@ -490,7 +490,11 @@
           "cultures",
           "cdnPurgeKind",
           "version",
-          "updatedAt"
+          "updatedAt",
+          "logoUrl",
+          "primaryColor",
+          "accentColor",
+          "navigation"
         ],
         "type": "object",
         "properties": {
@@ -531,6 +535,52 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "logoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "primaryColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "navigation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteNavValue"
+            }
+          }
+        }
+      },
+      "SiteNavValue": {
+        "required": [
+          "kind",
+          "id",
+          "names"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -572,6 +622,37 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "logoUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          "primaryColor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          "navigation": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SiteNavValue"
+            },
+            "default": null
           }
         }
       },

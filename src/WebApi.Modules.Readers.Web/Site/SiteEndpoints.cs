@@ -21,7 +21,8 @@ public sealed class SaveSite : IEndpoint
 {
     /// <summary>The request body; <c>version</c> is the one that was read (0: not saved yet).</summary>
     public sealed record SiteRequest(Dictionary<string, string> Name, List<string> Hosts, string DefaultCulture, List<string> Cultures,
-        string CdnPurgeKind, int Version);
+        string CdnPurgeKind, int Version, string? LogoUrl = null, string? PrimaryColor = null, string? AccentColor = null,
+        List<SiteNavValue>? Navigation = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPut("/settings", HandleAsync)
@@ -33,6 +34,7 @@ public sealed class SaveSite : IEndpoint
         CancellationToken ct) =>
         (await sender.Send(new SaveSiteCommand(
             new SiteValues(request.Name ?? [], request.Hosts ?? [], request.DefaultCulture, request.Cultures ?? [],
-                request.CdnPurgeKind),
+                request.CdnPurgeKind, new SiteBrandingValues(request.LogoUrl, request.PrimaryColor, request.AccentColor),
+                request.Navigation),
             request.Version), ct)).ToOkResult();
 }

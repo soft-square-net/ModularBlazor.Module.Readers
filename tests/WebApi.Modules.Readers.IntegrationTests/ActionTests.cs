@@ -125,7 +125,7 @@ public sealed class ActionTests : IDisposable
 
         saved.IsSuccess.ShouldBeTrue();
         var sent = _lab.Events.OfType(ReadersEventTypes.SiteSettingsChanged).Single();
-        sent.EnumerateObject().Select(p => p.Name).ShouldBe(["hosts", "defaultCulture", "cultures", "name", "cdn"]);
+        sent.EnumerateObject().Select(p => p.Name).ShouldBe(["hosts", "defaultCulture", "cultures", "name", "cdn", "branding", "navigation"]);
         sent.GetProperty("cdn").EnumerateObject().Select(p => p.Name).ShouldBe(["purgeKind"]);
         _lab.Events.Sent[^1].Subject.ShouldBe("site");
     }

@@ -73,5 +73,9 @@
   "The server could not do this now. Try again.": "تعذّر على الخادم تنفيذ ذلك الآن. حاول مرة أخرى.",
   "The request failed ({0}).": "فشل الطلب ({0}).",
   "The server could not be reached.": "تعذّر الوصول إلى الخادم.",
-  "Something went wrong: {0}": "حدث خطأ: {0}"
+  "Something went wrong: {0}": "حدث خطأ: {0}",
+  "Logo address (for the apps)": "عنوان الشعار (للتطبيقات)",
+  "Main color": "اللون الرئيسي",
+  "Accent color": "لون التمييز",
+  "The mobile apps and other frontends draw the site with these.": "تعرض بها تطبيقات الهاتف والواجهات الأخرى هوية الموقع."
 }
