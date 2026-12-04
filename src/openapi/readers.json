@@ -440,6 +440,29 @@
           }
         }
       },
+      "FormatsDto": {
+        "required": [
+          "consent",
+          "exploration",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "consent": {
+            "type": "string"
+          },
+          "exploration": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "allowed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ResyncDto": {
         "required": [
           "startedAt",
@@ -489,6 +512,7 @@
           "defaultCulture",
           "cultures",
           "cdnPurgeKind",
+          "formats",
           "version",
           "updatedAt"
         ],
@@ -520,6 +544,9 @@
           },
           "cdnPurgeKind": {
             "type": "string"
+          },
+          "formats": {
+            "$ref": "#/components/schemas/FormatsDto"
           },
           "version": {
             "type": "integer",
@@ -572,6 +599,16 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "formats": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FormatsDto"
+              }
+            ]
           }
         }
       },

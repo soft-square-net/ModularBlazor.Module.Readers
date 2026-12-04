@@ -29,9 +29,10 @@ public sealed class ActionTests : IDisposable
         await new StartResyncHandler(store, new EfRepository<PostExport>(context), _lab.Access, _lab.Clock)
             .Handle(new StartResyncCommand(), Ct));
 
-    private Task<Result<SiteDto>> SaveSiteAsync(int version, string host = "news.example.com") => _lab.ScopeAsync(async (_, store) =>
+    private Task<Result<SiteDto>> SaveSiteAsync(int version, string host = "news.example.com", FormatValues? formats = null) =>
+        _lab.ScopeAsync(async (_, store) =>
         await new SaveSiteHandler(store, _lab.Events, _lab.Access, _lab.Clock).Handle(new SaveSiteCommand(
-            new SiteValues(new Dictionary<string, string> { ["ar"] = "اليومية" }, [host], "ar", ["ar", "en"], "cloudflare"), version), Ct));
+            new SiteValues(new Dictionary<string, string> { ["ar"] = "اليومية" }, [host], "ar", ["ar", "en"], "cloudflare", formats), version), Ct));
 
     // ---- breaking news ----
 
@@ -125,9 +126,34 @@ public sealed class ActionTests : IDisposable
 
         saved.IsSuccess.ShouldBeTrue();
         var sent = _lab.Events.OfType(ReadersEventTypes.SiteSettingsChanged).Single();
-        sent.EnumerateObject().Select(p => p.Name).ShouldBe(["hosts", "defaultCulture", "cultures", "name", "cdn"]);
+        sent.EnumerateObject().Select(p => p.Name).ShouldBe(["hosts", "defaultCulture", "cultures", "name", "cdn", "formats"]);
         sent.GetProperty("cdn").EnumerateObject().Select(p => p.Name).ShouldBe(["purgeKind"]);
+        sent.GetProperty("formats").GetRawText()
+            .ShouldBe("""{"consent":"contextual","exploration":10,"allowed":["full","full-visual","full-skim","full-long-read","full-listen"]}""");
         _lab.Events.Sent[^1].Subject.ShouldBe("site");
+    }
+
+    [Fact]
+    public async Task The_reader_formats_mode_travels_with_the_site_and_is_kept_when_a_save_leaves_it_out()
+    {
+        (await SaveSiteAsync(0, formats: new FormatValues("measure", 20, ["full", "full-skim"]))).IsSuccess.ShouldBeTrue();
+        var saved = await SaveSiteAsync(1);
+
+        saved.Value.Formats.ShouldBe(new FormatsDto("measure", 20, ["full", "full-skim"]), new FormatsComparer());
+        foreach (var sent in _lab.Events.OfType(ReadersEventTypes.SiteSettingsChanged))
+        {
+            sent.GetProperty("formats").GetProperty("consent").GetString().ShouldBe("measure");
+            sent.GetProperty("formats").GetProperty("exploration").GetInt32().ShouldBe(20);
+        }
+        (await SaveSiteAsync(2, formats: new FormatValues("sometimes", 10, ["full"]))).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    private sealed class FormatsComparer : IEqualityComparer<FormatsDto>
+    {
+        public bool Equals(FormatsDto? x, FormatsDto? y) =>
+            x is not null && y is not null && x.Consent == y.Consent && x.Exploration == y.Exploration && x.Allowed.SequenceEqual(y.Allowed);
+
+        public int GetHashCode(FormatsDto obj) => obj.Consent.GetHashCode();
     }
 
     [Fact]

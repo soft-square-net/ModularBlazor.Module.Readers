@@ -64,7 +64,14 @@ public sealed record CdnSettings(string PurgeKind);
 
 /// <summary><c>readers.site-settings-changed.v1</c>. Secrets never travel.</summary>
 public sealed record SiteSettingsChanged(IReadOnlyList<string> Hosts, string DefaultCulture, IReadOnlyList<string> Cultures,
-    IReadOnlyDictionary<string, string> Name, CdnSettings Cdn);
+    IReadOnlyDictionary<string, string> Name, CdnSettings Cdn, FormatSettings Formats);
+
+/// <summary>
+/// <c>formats</c> of <c>readers.site-settings-changed.v1</c> (formatter F3): the mode (<c>off</c>, <c>contextual</c>,
+/// <c>personalized</c>, <c>measure</c>), the exploration percent and the allowed format keys. Module.Site reads the same
+/// event on-prem.
+/// </summary>
+public sealed record FormatSettings(string Consent, int Exploration, IReadOnlyList<string> Allowed);
 
 /// <summary><c>readers.breaking.v1</c>. <see cref="SentBy"/> is a display name.</summary>
 public sealed record BreakingNews(string Id, string PublicId, string Culture, string Title, string Url, DateTimeOffset SentAt,

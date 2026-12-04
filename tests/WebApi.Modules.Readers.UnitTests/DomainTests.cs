@@ -82,6 +82,45 @@ public sealed class DomainTests
         Should.Throw<DomainException>(() => SiteSettings.Normalize(Values(host, culture, purge)));
 
     [Fact]
+    public void Reader_formats_default_to_contextual_and_are_stored_tidied()
+    {
+        SiteSettings.Normalize(Values()).Formats.ShouldBe(FormatValues.Default);
+        FormatValues.Default.Consent.ShouldBe("contextual");
+        FormatValues.Default.Exploration.ShouldBe(10);
+
+        var formats = SiteSettings.Normalize(Values() with
+        {
+            Formats = new FormatValues(" Measure ", 0, ["full", " Full-Skim ", "full-skim", "full-photo-story"])
+        }).Formats!;
+        formats.Consent.ShouldBe("measure");
+        formats.Allowed.ShouldBe(["full", "full-skim", "full-photo-story"]);
+    }
+
+    [Theory]
+    [InlineData("always", 10, "full")]
+    [InlineData("contextual", -1, "full")]
+    [InlineData("contextual", 51, "full")]
+    [InlineData("contextual", 10, "card")]
+    [InlineData("contextual", 10, "full.skim")]
+    [InlineData("contextual", 10, "full-")]
+    [InlineData("contextual", 10, "")]
+    public void Reader_formats_the_site_could_not_use_are_refused(string consent, int exploration, string key) =>
+        Should.Throw<DomainException>(() => SiteSettings.Normalize(Values() with
+        {
+            Formats = new FormatValues(consent, exploration, key.Length == 0 ? [] : [key])
+        }));
+
+    [Fact]
+    public void Settings_saved_before_reader_formats_read_as_the_default()
+    {
+        var site = new SiteSettings(Values(), "u", _clock.Now);
+        typeof(SiteSettings).GetProperty(nameof(SiteSettings.ValuesJson))!.SetValue(site,
+            """{"name":{"ar":"اليومية"},"hosts":["news.example.com"],"defaultCulture":"ar","cultures":["ar"],"cdnPurgeKind":"none"}""");
+
+        site.Values.Formats.ShouldBe(FormatValues.Default);
+    }
+
+    [Fact]
     public void One_resync_at_a_time()
     {
         var run = new ResyncRun("u", _clock.Now);

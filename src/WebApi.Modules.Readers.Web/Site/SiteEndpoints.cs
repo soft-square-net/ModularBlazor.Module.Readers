@@ -19,9 +19,12 @@ public sealed class GetSite : IEndpoint
 /// <summary>PUT /settings: save the site and tell the public side.</summary>
 public sealed class SaveSite : IEndpoint
 {
-    /// <summary>The request body; <c>version</c> is the one that was read (0: not saved yet).</summary>
+    /// <summary>
+    /// The request body; <c>version</c> is the one that was read (0: not saved yet). <c>formats</c> may be left out: the
+    /// saved ones (or the default, contextual) are kept.
+    /// </summary>
     public sealed record SiteRequest(Dictionary<string, string> Name, List<string> Hosts, string DefaultCulture, List<string> Cultures,
-        string CdnPurgeKind, int Version);
+        string CdnPurgeKind, int Version, FormatsDto? Formats = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPut("/settings", HandleAsync)
@@ -33,6 +36,6 @@ public sealed class SaveSite : IEndpoint
         CancellationToken ct) =>
         (await sender.Send(new SaveSiteCommand(
             new SiteValues(request.Name ?? [], request.Hosts ?? [], request.DefaultCulture, request.Cultures ?? [],
-                request.CdnPurgeKind),
+                request.CdnPurgeKind, request.Formats?.ToValues()),
             request.Version), ct)).ToOkResult();
 }

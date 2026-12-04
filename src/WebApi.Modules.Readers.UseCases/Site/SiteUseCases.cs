@@ -10,14 +10,24 @@ namespace soft.square.net.WebApi.Modules.Readers.UseCases.Site;
 /// with a save, so two people's changes do not overwrite each other.
 /// </summary>
 public sealed record SiteDto(bool Configured, IReadOnlyDictionary<string, string> Name, IReadOnlyList<string> Hosts,
-    string DefaultCulture, IReadOnlyList<string> Cultures, string CdnPurgeKind, int Version, DateTimeOffset? UpdatedAt)
+    string DefaultCulture, IReadOnlyList<string> Cultures, string CdnPurgeKind, FormatsDto Formats, int Version, DateTimeOffset? UpdatedAt)
 {
     public static SiteDto Of(SiteSettings? site)
     {
-        if (site is null) return new SiteDto(false, new Dictionary<string, string>(), [], "ar", ["ar", "en"], "none", 0, null);
+        if (site is null)
+            return new SiteDto(false, new Dictionary<string, string>(), [], "ar", ["ar", "en"], "none", FormatsDto.Of(FormatValues.Default), 0, null);
         var v = site.Values;
-        return new SiteDto(true, v.Name, v.Hosts, v.DefaultCulture, v.Cultures, v.CdnPurgeKind, site.Version, site.UpdatedAt);
+        return new SiteDto(true, v.Name, v.Hosts, v.DefaultCulture, v.Cultures, v.CdnPurgeKind, FormatsDto.Of(v.Formats!), site.Version,
+            site.UpdatedAt);
     }
+}
+
+/// <summary>How readers get a post's format: see <see cref="FormatValues"/>.</summary>
+public sealed record FormatsDto(string Consent, int Exploration, IReadOnlyList<string> Allowed)
+{
+    public static FormatsDto Of(FormatValues f) => new(f.Consent, f.Exploration, f.Allowed);
+
+    public FormatValues ToValues() => new(Consent, Exploration, Allowed);
 }
 
 public sealed record GetSiteQuery : IQuery<Result<SiteDto>>;
@@ -47,12 +57,16 @@ public sealed class SaveSiteHandler(IReadersStore store, IIntegrationEvents even
             return Result<SiteDto>.Conflict("Someone else changed the site settings; reload them and try again.");
         try
         {
+            // A caller that sends no formats keeps the ones saved (or the default).
+            var values = command.Values.Formats is null && site is not null
+                ? command.Values with { Formats = site.Values.Formats }
+                : command.Values;
             if (site is null)
             {
-                site = new SiteSettings(command.Values, user, clock.GetUtcNow());
+                site = new SiteSettings(values, user, clock.GetUtcNow());
                 store.Add(site);
             }
-            else site.Set(command.Values, user, clock.GetUtcNow());
+            else site.Set(values, user, clock.GetUtcNow());
         }
         catch (DomainException e)
         {
@@ -61,7 +75,8 @@ public sealed class SaveSiteHandler(IReadersStore store, IIntegrationEvents even
 
         var v = site.Values;
         events.Publish(ReadersEventTypes.SiteSettingsChanged,
-            new SiteSettingsChanged(v.Hosts, v.DefaultCulture, v.Cultures, v.Name, new CdnSettings(v.CdnPurgeKind)),
+            new SiteSettingsChanged(v.Hosts, v.DefaultCulture, v.Cultures, v.Name, new CdnSettings(v.CdnPurgeKind),
+                new FormatSettings(v.Formats!.Consent, v.Formats.Exploration, v.Formats.Allowed)),
             ReadersEventTypes.SiteSubject);
         await store.SaveAsync(ct);
         return SiteDto.Of(site);
