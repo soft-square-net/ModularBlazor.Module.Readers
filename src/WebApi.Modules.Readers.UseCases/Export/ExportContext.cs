@@ -12,6 +12,7 @@ internal sealed class ExportContext(string tenantId, string publicId)
 
     public Dictionary<(string Key, int Version), FieldShape?> Fields { get; } = [];
     public Dictionary<Guid, string?> PublicUrls { get; } = [];
+    public Dictionary<Guid, IReadOnlyList<Contract.ImageSize>?> Sizes { get; } = [];
 
     public IReadOnlyDictionary<string, LocalName>? CategoryNames { get; set; }
     public bool UnitRead { get; set; }

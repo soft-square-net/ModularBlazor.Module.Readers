@@ -11,7 +11,7 @@ namespace soft.square.net.WebApi.Modules.Readers.UseCases.Ports;
 public sealed record PublishedPost(
     int Id, string PublicId, string PostKind, string CategoryId, string Title, DateTimeOffset PublishedAt, string SchemaId,
     int SchemaVersion, JsonElement Document, IReadOnlyList<string>? Languages, IReadOnlyList<string>? ServedLanguages,
-    string? UrlPrefix, string? CanonicalPath, string? Body = null);
+    string? UrlPrefix, string? CanonicalPath, string? Body = null, DateTimeOffset? ArchivedAt = null);
 
 public interface IPublishedContent
 {
@@ -92,7 +92,16 @@ public interface INameSources
 
     /// <summary>A unit's names, from Organization's replica in this deployment.</summary>
     Task<SourceAnswer<LocalName>> UnitNameAsync(Guid unitId, CancellationToken ct);
+
+    /// <summary>Keywords' concepts with every label (preferred, alternate, hidden) and related ids; unknown ids are left out.</summary>
+    Task<SourceAnswer<IReadOnlyList<ConceptLabelsSource>>> ConceptsAsync(IReadOnlyCollection<int> ids, CancellationToken ct) =>
+        Task.FromResult(SourceAnswer<IReadOnlyList<ConceptLabelsSource>>.NotFound);
 }
+
+/// <summary>One label of a concept: its language, text and kind (Preferred, Alternate or Hidden).</summary>
+public sealed record ConceptLabelSource(string Language, string Text, string Kind);
+
+public sealed record ConceptLabelsSource(int Id, bool Retired, IReadOnlyList<ConceptLabelSource> Labels, IReadOnlyList<int> Related);
 
 public interface IDesignViews
 {
@@ -110,4 +119,13 @@ public interface IPublicMedia
     /// file's address never leaves the deployment.
     /// </summary>
     Task<string?> UrlAsync(string tenantId, Guid fileId, CancellationToken ct);
+
+    /// <summary>
+    /// A public image's renditions (Storage's anonymous image info: the whole picture's sizes, webp), smallest first, with
+    /// URLs readers can load; null when the file is no public image.
+    /// </summary>
+    Task<IReadOnlyList<RenditionSize>?> SizesAsync(string tenantId, Guid fileId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<RenditionSize>?>(null);
 }
+
+public sealed record RenditionSize(int Width, int Height, string Url);

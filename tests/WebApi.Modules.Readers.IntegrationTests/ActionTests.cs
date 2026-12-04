@@ -32,7 +32,7 @@ public sealed class ActionTests : IDisposable
     private Task<Result<SiteDto>> SaveSiteAsync(int version, string host = "news.example.com", FormatValues? formats = null) =>
         _lab.ScopeAsync(async (_, store) =>
         await new SaveSiteHandler(store, _lab.Events, _lab.Access, _lab.Clock).Handle(new SaveSiteCommand(
-            new SiteValues(new Dictionary<string, string> { ["ar"] = "اليومية" }, [host], "ar", ["ar", "en"], "cloudflare", formats), version), Ct));
+            new SiteValues(new Dictionary<string, string> { ["ar"] = "اليومية" }, [host], "ar", ["ar", "en"], "cloudflare", Formats: formats), version), Ct));
 
     // ---- breaking news ----
 
@@ -126,7 +126,7 @@ public sealed class ActionTests : IDisposable
 
         saved.IsSuccess.ShouldBeTrue();
         var sent = _lab.Events.OfType(ReadersEventTypes.SiteSettingsChanged).Single();
-        sent.EnumerateObject().Select(p => p.Name).ShouldBe(["hosts", "defaultCulture", "cultures", "name", "cdn", "formats"]);
+        sent.EnumerateObject().Select(p => p.Name).ShouldBe(["hosts", "defaultCulture", "cultures", "name", "cdn", "branding", "navigation", "formats"]);
         sent.GetProperty("cdn").EnumerateObject().Select(p => p.Name).ShouldBe(["purgeKind"]);
         sent.GetProperty("formats").GetRawText()
             .ShouldBe("""{"consent":"contextual","exploration":10,"allowed":["full","full-visual","full-skim","full-long-read","full-listen"]}""");

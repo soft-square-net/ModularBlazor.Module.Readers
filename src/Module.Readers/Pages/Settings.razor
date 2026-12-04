@@ -66,6 +66,19 @@
           </div>
           <p class="mud-input-helper-text">@L["Its keys are set on the public service, never here."]</p>
         </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-logo">@L["Logo address (for the apps)"]</label>
+          <div class="mud-input-wrapper"><input id="rd-logo" class="mud-input-slot" dir="ltr" type="url" maxlength="500" placeholder="https://cdn.example.com/logo.svg" @bind="_logo" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-primary">@L["Main color"]</label>
+          <div class="mud-input-wrapper"><input id="rd-primary" class="mud-input-slot" dir="ltr" maxlength="7" placeholder="#0A5C36" @bind="_primary" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-accent">@L["Accent color"]</label>
+          <div class="mud-input-wrapper"><input id="rd-accent" class="mud-input-slot" dir="ltr" maxlength="7" placeholder="#C0392B" @bind="_accent" /></div>
+          <p class="mud-input-helper-text">@L["The mobile apps and other frontends draw the site with these."]</p>
+        </div>
       </div>
       <p class="mud-typography mud-typography-body2 rd-muted">@L["After changing the languages or the first host name, start a resync so posts already public follow."]</p>
 
@@ -124,6 +137,9 @@
   private string _cultures = "";
   private string _default = "";
   private string _purge = "none";
+  private string _logo = "";
+  private string _primary = "";
+  private string _accent = "";
   private string _consent = "contextual";
   private int _exploration = 10;
   private HashSet<string> _allowed = [];
@@ -172,6 +188,9 @@
     _cultures = string.Join(", ", site.Cultures);
     _default = site.DefaultCulture;
     _purge = site.CdnPurgeKind;
+    _logo = site.LogoUrl ?? "";
+    _primary = site.PrimaryColor ?? "";
+    _accent = site.AccentColor ?? "";
     _consent = site.Formats.Consent;
     _exploration = site.Formats.Exploration;
     _allowed = site.Formats.Allowed.Where(k => Starters.Contains(k)).ToHashSet(StringComparer.Ordinal);
@@ -191,6 +210,11 @@
       Cultures = cultures,
       DefaultCulture = chosen,
       CdnPurgeKind = _purge,
+      LogoUrl = _logo,
+      PrimaryColor = _primary,
+      AccentColor = _accent,
+      // The navigation is set through the API and kept.
+      Navigation = [.. _site.Navigation],
       Formats = new FormatsDto
       {
         Consent = _consent,

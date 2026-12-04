@@ -13,9 +13,11 @@ public static class ReadersEventTypes
     public const string TaxonomyChanged = "readers.taxonomy-changed.v1";
     public const string SiteSettingsChanged = "readers.site-settings-changed.v1";
     public const string Breaking = "readers.breaking.v1";
+    /// <summary>Keywords concepts' labels and related ids, for the public search (synonyms, concept expansion).</summary>
+    public const string ConceptsChanged = "readers.concepts-changed.v1";
 
     public static IReadOnlyList<string> All { get; } =
-        [DocumentUpserted, DocumentRemoved, TaxonomyChanged, SiteSettingsChanged, Breaking];
+        [DocumentUpserted, DocumentRemoved, TaxonomyChanged, SiteSettingsChanged, Breaking, ConceptsChanged];
 
     public const string SiteSubject = "site";
 
@@ -30,9 +32,14 @@ public sealed record CategoryRef(string Id, string Name, bool Primary);
 
 public sealed record KeywordRef(int ConceptId, string Label);
 
-public sealed record MediaRef(string Id, string Url, string Alt, int? Width, int? Height, string Role);
+/// <param name="Sizes">Storage renditions of a public image (webp, the whole picture), smallest first; null for other files.</param>
+public sealed record MediaRef(string Id, string Url, string Alt, int? Width, int? Height, string Role,
+    IReadOnlyList<ImageSize>? Sizes = null);
 
-public sealed record DocumentViews(string? Html, string? Amp);
+public sealed record ImageSize(int Width, int Height, string Url);
+
+/// <summary>The rendered views, and the body as structured blocks for apps (<c>{v:1, blocks:[...]}</c>, see <c>BlockBuilder</c>).</summary>
+public sealed record DocumentViews(string? Html, string? Amp, JsonElement? Blocks = null);
 
 public sealed record DocumentSeo(string Description, string Canonical, JsonElement? JsonLd);
 
@@ -44,7 +51,8 @@ public sealed record DocumentUpserted(
     string PublicId, int PostId, string Culture, long Version, string Kind, string Permalink, string Slug, string Prefix,
     string Title, string Summary, DateTimeOffset PublishedAt, DateTimeOffset UpdatedAt, IReadOnlyList<string> Languages,
     NamedRef? Section, IReadOnlyList<CategoryRef> Categories, IReadOnlyList<KeywordRef> Keywords, IReadOnlyList<NamedRef> Authors,
-    IReadOnlyList<MediaRef> Media, JsonElement Document, DocumentViews? Views, DocumentSeo Seo, IReadOnlyList<string> RedirectsFrom);
+    IReadOnlyList<MediaRef> Media, JsonElement Document, DocumentViews? Views, DocumentSeo Seo, IReadOnlyList<string> RedirectsFrom,
+    bool Archived = false, DateTimeOffset? ArchivedAt = null, int? ReadingMinutes = null);
 
 /// <summary><c>readers.document-removed.v1</c>. <see cref="Culture"/> null: every culture.</summary>
 public sealed record DocumentRemoved(string PublicId, string? Culture, long Version, string Reason, bool Gone = true)
@@ -64,7 +72,25 @@ public sealed record CdnSettings(string PurgeKind);
 
 /// <summary><c>readers.site-settings-changed.v1</c>. Secrets never travel.</summary>
 public sealed record SiteSettingsChanged(IReadOnlyList<string> Hosts, string DefaultCulture, IReadOnlyList<string> Cultures,
-    IReadOnlyDictionary<string, string> Name, CdnSettings Cdn, FormatSettings Formats);
+    IReadOnlyDictionary<string, string> Name, CdnSettings Cdn, SiteBranding? Branding = null,
+    IReadOnlyList<SiteNavItem>? Navigation = null, FormatSettings? Formats = null);
+
+/// <summary>What apps draw the site with: an https logo and <c>#RRGGBB</c> colors.</summary>
+public sealed record SiteBranding(string? LogoUrl, string? PrimaryColor, string? AccentColor);
+
+/// <summary>One entry of the site's navigation: <c>section</c> or <c>category</c>, its contract id and names by culture.</summary>
+public sealed record SiteNavItem(string Kind, string Id, IReadOnlyDictionary<string, string> Names);
+
+/// <summary><c>readers.concepts-changed.v1</c>: the current labels of some concepts (at most 500).</summary>
+public sealed record ConceptsChanged(IReadOnlyList<ReaderConcept> Concepts)
+{
+    public const int MaxConcepts = 500;
+}
+
+/// <summary>A concept as search needs it. A retired one is dropped from expansion; posts keep their tags.</summary>
+public sealed record ReaderConcept(int Id, IReadOnlyDictionary<string, ConceptLabels> Labels, IReadOnlyList<int> Related, bool Retired);
+
+public sealed record ConceptLabels(IReadOnlyList<string> Preferred, IReadOnlyList<string> Alternate, IReadOnlyList<string> Hidden);
 
 /// <summary>
 /// <c>formats</c> of <c>readers.site-settings-changed.v1</c> (formatter F3): the mode (<c>off</c>, <c>contextual</c>,

@@ -72,6 +72,35 @@ public sealed class NamesHttp(ModuleGateway gateway, IMemoryCache cache, ITenant
             : SourceAnswer<LocalName>.Ok(new LocalName(first, unit.NameEn, unit.NameAr));
     }
 
+    private sealed record LabelWire(string? Language, string? Text, JsonElement Kind);
+    private sealed record RelatedWire(int Id);
+    private sealed record FullConceptWire(int Id, JsonElement Status, List<LabelWire>? Labels, List<RelatedWire>? Related);
+
+    /// <summary>Keywords' <c>GET /concepts/{id}</c> for each id (a post has few); one not found is left out.</summary>
+    public async Task<SourceAnswer<IReadOnlyList<ConceptLabelsSource>>> ConceptsAsync(IReadOnlyCollection<int> ids, CancellationToken ct)
+    {
+        var result = new List<ConceptLabelsSource>();
+        foreach (var id in ids.Distinct())
+        {
+            var answer = await gateway.GetAsync<FullConceptWire>("Keywords", $"/api/keywords/concepts/{id}", ct);
+            if (answer.Status == SourceStatus.Denied) return new(SourceStatus.Denied);
+            if (answer.Value is not { } concept) continue;
+            result.Add(new ConceptLabelsSource(concept.Id, Named(concept.Status, ["Active", "Retired"]) == "Retired",
+                [.. (concept.Labels ?? []).Where(l => !string.IsNullOrWhiteSpace(l.Language) && !string.IsNullOrWhiteSpace(l.Text))
+                    .Select(l => new ConceptLabelSource(l.Language!, l.Text!, Named(l.Kind, ["Preferred", "Alternate", "Hidden"])))],
+                [.. (concept.Related ?? []).Select(r => r.Id)]));
+        }
+        return SourceAnswer<IReadOnlyList<ConceptLabelsSource>>.Ok(result);
+    }
+
+    /// <summary>An enum value written as its name or its number; the first name when unknown.</summary>
+    private static string Named(JsonElement value, string[] names) => value.ValueKind switch
+    {
+        JsonValueKind.String => names.FirstOrDefault(n => n.Equals(value.GetString(), StringComparison.OrdinalIgnoreCase)) ?? names[0],
+        JsonValueKind.Number when value.TryGetInt32(out var n) && n >= 0 && n < names.Length => names[n],
+        _ => names[0]
+    };
+
     private static string Query(IEnumerable<int> ids) => string.Join('&', ids.Select(id => $"ids={id}"));
 
     private static SourceAnswer<IReadOnlyDictionary<int, string>> Names(IEnumerable<(int Id, string? Name)> items) =>

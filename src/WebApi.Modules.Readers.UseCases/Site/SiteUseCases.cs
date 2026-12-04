@@ -10,15 +10,16 @@ namespace soft.square.net.WebApi.Modules.Readers.UseCases.Site;
 /// with a save, so two people's changes do not overwrite each other.
 /// </summary>
 public sealed record SiteDto(bool Configured, IReadOnlyDictionary<string, string> Name, IReadOnlyList<string> Hosts,
-    string DefaultCulture, IReadOnlyList<string> Cultures, string CdnPurgeKind, FormatsDto Formats, int Version, DateTimeOffset? UpdatedAt)
+    string DefaultCulture, IReadOnlyList<string> Cultures, string CdnPurgeKind, int Version, DateTimeOffset? UpdatedAt,
+    string? LogoUrl, string? PrimaryColor, string? AccentColor, IReadOnlyList<SiteNavValue> Navigation, FormatsDto Formats)
 {
     public static SiteDto Of(SiteSettings? site)
     {
         if (site is null)
-            return new SiteDto(false, new Dictionary<string, string>(), [], "ar", ["ar", "en"], "none", FormatsDto.Of(FormatValues.Default), 0, null);
+            return new SiteDto(false, new Dictionary<string, string>(), [], "ar", ["ar", "en"], "none", 0, null, null, null, null, [], FormatsDto.Of(FormatValues.Default));
         var v = site.Values;
-        return new SiteDto(true, v.Name, v.Hosts, v.DefaultCulture, v.Cultures, v.CdnPurgeKind, FormatsDto.Of(v.Formats!), site.Version,
-            site.UpdatedAt);
+        return new SiteDto(true, v.Name, v.Hosts, v.DefaultCulture, v.Cultures, v.CdnPurgeKind, site.Version, site.UpdatedAt,
+            v.Branding?.LogoUrl, v.Branding?.PrimaryColor, v.Branding?.AccentColor, v.Navigation ?? [], FormatsDto.Of(v.Formats!));
     }
 }
 
@@ -76,6 +77,8 @@ public sealed class SaveSiteHandler(IReadersStore store, IIntegrationEvents even
         var v = site.Values;
         events.Publish(ReadersEventTypes.SiteSettingsChanged,
             new SiteSettingsChanged(v.Hosts, v.DefaultCulture, v.Cultures, v.Name, new CdnSettings(v.CdnPurgeKind),
+                v.Branding is { } b ? new SiteBranding(b.LogoUrl, b.PrimaryColor, b.AccentColor) : null,
+                v.Navigation?.Select(n => new SiteNavItem(n.Kind, n.Id, n.Names)).ToList(),
                 new FormatSettings(v.Formats!.Consent, v.Formats.Exploration, v.Formats.Allowed)),
             ReadersEventTypes.SiteSubject);
         await store.SaveAsync(ct);

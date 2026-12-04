@@ -512,9 +512,13 @@
           "defaultCulture",
           "cultures",
           "cdnPurgeKind",
-          "formats",
           "version",
-          "updatedAt"
+          "updatedAt",
+          "logoUrl",
+          "primaryColor",
+          "accentColor",
+          "navigation",
+          "formats"
         ],
         "type": "object",
         "properties": {
@@ -545,9 +549,6 @@
           "cdnPurgeKind": {
             "type": "string"
           },
-          "formats": {
-            "$ref": "#/components/schemas/FormatsDto"
-          },
           "version": {
             "type": "integer",
             "format": "int32"
@@ -558,6 +559,55 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "logoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "primaryColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "navigation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteNavValue"
+            }
+          },
+          "formats": {
+            "$ref": "#/components/schemas/FormatsDto"
+          }
+        }
+      },
+      "SiteNavValue": {
+        "required": [
+          "kind",
+          "id",
+          "names"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -599,6 +649,33 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "logoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "primaryColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "navigation": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SiteNavValue"
+            }
           },
           "formats": {
             "oneOf": [
