@@ -135,6 +135,24 @@ public sealed class FakeNames : INameSources
 
     public Task<SourceAnswer<LocalName>> UnitNameAsync(Guid unitId, CancellationToken ct) =>
         Answer(new LocalName("Desk", "Desk", "المكتب"));
+
+    /// <summary>Keywords' full concepts: each id has an Arabic and an English name, a synonym and a misspelling.</summary>
+    public SourceStatus ConceptsStatus { get; set; } = SourceStatus.Ok;
+    public bool ConceptsUnreachable { get; set; }
+
+    public Task<SourceAnswer<IReadOnlyList<ConceptLabelsSource>>> ConceptsAsync(IReadOnlyCollection<int> ids, CancellationToken ct)
+    {
+        if (ConceptsUnreachable) throw new SourceUnavailableException("Keywords", "it could not be reached");
+        if (ConceptsStatus != SourceStatus.Ok) return Task.FromResult(new SourceAnswer<IReadOnlyList<ConceptLabelsSource>>(ConceptsStatus));
+        return Task.FromResult(SourceAnswer<IReadOnlyList<ConceptLabelsSource>>.Ok(
+        [
+            .. ids.Select(id => new ConceptLabelsSource(id, id == 41,
+            [
+                new("ar", $"مفهوم {id}", "Preferred"), new("en", $"Concept {id}", "Preferred"),
+                new("ar", $"مرادف {id}", "Alternate"), new("en", $"Concpet {id}", "Hidden")
+            ], [id + 100]))
+        ]));
+    }
 }
 
 public sealed class FakeViews : IDesignViews
@@ -156,6 +174,16 @@ public sealed class FakeMedia : IPublicMedia
 
     public Task<string?> UrlAsync(string tenantId, Guid fileId, CancellationToken ct) => Task.FromResult(
         Public.Contains(fileId) ? $"https://files.example.com/api/storage/public/{tenantId}/{fileId:D}/media" : null);
+
+    /// <summary>Public files are images with two renditions.</summary>
+    public Task<IReadOnlyList<RenditionSize>?> SizesAsync(string tenantId, Guid fileId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<RenditionSize>?>(Public.Contains(fileId)
+            ?
+            [
+                new(640, 360, $"https://files.example.com/api/storage/public/{tenantId}/{fileId:D}/640x360/pic.webp?v=1"),
+                new(320, 180, $"https://files.example.com/api/storage/public/{tenantId}/{fileId:D}/320x180/pic.webp?v=1")
+            ]
+            : null);
 }
 
 /// <summary>

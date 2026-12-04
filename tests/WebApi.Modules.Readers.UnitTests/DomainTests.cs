@@ -82,6 +82,41 @@ public sealed class DomainTests
         Should.Throw<DomainException>(() => SiteSettings.Normalize(Values(host, culture, purge)));
 
     [Fact]
+    public void Branding_and_navigation_are_stored_tidied()
+    {
+        var site = SiteSettings.Normalize(Values() with
+        {
+            Branding = new SiteBrandingValues(" https://cdn.example.com/logo.svg ", "#0a5c36", ""),
+            Navigation =
+            [
+                new SiteNavValue("Section", " u-12 ", new Dictionary<string, string> { ["ar"] = " رياضة ", ["en"] = "" }),
+                new SiteNavValue("section", "u-12", new Dictionary<string, string> { ["ar"] = "مكرر" }),
+                new SiteNavValue("category", "c-sport", new Dictionary<string, string> { ["en"] = "Sport" })
+            ]
+        });
+
+        site.Branding.ShouldBe(new SiteBrandingValues("https://cdn.example.com/logo.svg", "#0A5C36", null));
+        site.Navigation!.Select(n => (n.Kind, n.Id)).ShouldBe([("section", "u-12"), ("category", "c-sport")]);
+        site.Navigation![0].Names.ShouldBe(new Dictionary<string, string> { ["ar"] = "رياضة" });
+        SiteSettings.Normalize(Values() with { Branding = new SiteBrandingValues(" ", null, null) }).Branding.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("http://cdn.example.com/logo.svg", null, null, null)]
+    [InlineData(null, "green", null, null)]
+    [InlineData(null, null, "#12345", null)]
+    [InlineData(null, null, null, "tag")]
+    [InlineData(null, null, null, "bad id")]
+    public void Branding_or_navigation_apps_could_not_use_is_refused(string? logo, string? primary, string? accent, string? nav) =>
+        Should.Throw<DomainException>(() => SiteSettings.Normalize(Values() with
+        {
+            Branding = new SiteBrandingValues(logo, primary, accent),
+            Navigation = nav is null ? null
+                : [nav == "tag" ? new SiteNavValue("tag", "u-1", new Dictionary<string, string> { ["ar"] = "x" })
+                    : new SiteNavValue("section", nav, new Dictionary<string, string> { ["ar"] = "x" })]
+        }));
+
+    [Fact]
     public void One_resync_at_a_time()
     {
         var run = new ResyncRun("u", _clock.Now);
