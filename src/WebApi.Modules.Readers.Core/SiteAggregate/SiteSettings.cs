@@ -3,10 +3,13 @@ using System.Text.RegularExpressions;
 
 namespace soft.square.net.WebApi.Modules.Readers.Core.SiteAggregate;
 
-/// <summary>The site's name per culture, its host names and cultures, and the kind of CDN purge the cloud side runs.</summary>
+/// <summary>
+/// The site's name per culture, its host names and cultures, the kind of CDN purge the cloud side runs, and how readers
+/// get a post's format (<see cref="FormatValues"/>; null: <see cref="FormatValues.Default"/>).
+/// </summary>
 public sealed record SiteValues(IReadOnlyDictionary<string, string> Name, IReadOnlyList<string> Hosts, string DefaultCulture,
     IReadOnlyList<string> Cultures, string CdnPurgeKind, SiteBrandingValues? Branding = null,
-    IReadOnlyList<SiteNavValue>? Navigation = null);
+    IReadOnlyList<SiteNavValue>? Navigation = null, FormatValues? Formats = null);
 
 /// <summary>What apps draw the site with: an https logo address and two <c>#RRGGBB</c> colors; each may be empty.</summary>
 public sealed record SiteBrandingValues(string? LogoUrl, string? PrimaryColor, string? AccentColor);
@@ -16,6 +19,58 @@ public sealed record SiteBrandingValues(string? LogoUrl, string? PrimaryColor, s
 /// (<c>c-...</c>), as the export names them, with its names by culture.
 /// </summary>
 public sealed record SiteNavValue(string Kind, string Id, IReadOnlyDictionary<string, string> Names);
+
+/// <summary>
+/// How the public site chooses a post's format for a reader (Personalized Formatter F3). A format is a page display of
+/// the post kind: <c>full</c> (Standard) or <c>full-{name}</c>.
+/// <list type="bullet">
+/// <item><see cref="Off"/>: every reader gets the post's own page;</item>
+/// <item><see cref="Contextual"/> (the default): chosen from the device, the language and the post; nothing is stored
+/// in the browser or sent anywhere, so no consent is asked;</item>
+/// <item><see cref="Personalized"/>: after the reader agrees, also from a profile kept in their browser only;</item>
+/// <item><see cref="Measure"/>: as personalized, and the consented browser also sends anonymous counts (format, device,
+/// how far the reader got) to the public service.</item>
+/// </list>
+/// <see cref="Exploration"/> is the percent of consented readers shown another allowed format, so new formats get data.
+/// </summary>
+public sealed partial record FormatValues(string Consent, int Exploration, IReadOnlyList<string> Allowed)
+{
+    public const string Off = "off";
+    public const string Contextual = "contextual";
+    public const string Personalized = "personalized";
+    public const string Measure = "measure";
+    public const int MaxExploration = 50;
+    public const int MaxAllowed = 20;
+    public const int KeyLength = 64;
+
+    public static IReadOnlyList<string> Modes { get; } = [Off, Contextual, Personalized, Measure];
+
+    /// <summary>The starter formats of DynamicFields: Standard, Visual, Skim, Long read, Listen.</summary>
+    public static IReadOnlyList<string> StarterKeys { get; } = ["full", "full-visual", "full-skim", "full-long-read", "full-listen"];
+
+    public static FormatValues Default { get; } = new(Contextual, 10, StarterKeys);
+
+    public static bool IsKey(string? key) => key is { Length: <= KeyLength } && Key().IsMatch(key);
+
+    /// <summary>The values as stored; throws for a mode, share or key the site could not use.</summary>
+    public static FormatValues Normalize(FormatValues? values)
+    {
+        if (values is null) return Default;
+        var consent = (values.Consent ?? "").Trim().ToLowerInvariant();
+        if (!Modes.Contains(consent)) throw new DomainException($"The reader formats mode is one of: {string.Join(", ", Modes)}.");
+        if (values.Exploration is < 0 or > MaxExploration)
+            throw new DomainException($"The share of readers shown another format is 0 to {MaxExploration} percent.");
+        var allowed = (values.Allowed ?? []).Select(k => (k ?? "").Trim().ToLowerInvariant()).Where(k => k.Length > 0)
+            .Distinct(StringComparer.Ordinal).ToList();
+        if (allowed.FirstOrDefault(k => !IsKey(k)) is { } bad)
+            throw new DomainException($"'{bad}' is not a format key such as full or full-skim.");
+        if (allowed.Count is 0 or > MaxAllowed) throw new DomainException($"Allow 1 to {MaxAllowed} formats.");
+        return new FormatValues(consent, values.Exploration, allowed);
+    }
+
+    [GeneratedRegex(@"^full(-[a-z0-9]+)*$")]
+    private static partial Regex Key();
+}
 
 /// <summary>
 /// The tenant's site (one per tenant, aggregate root). Saving it for the first time switches the export on: until then
@@ -44,7 +99,10 @@ public sealed partial class SiteSettings : AggregateRoot<int>, ITenantOwned
     public DateTimeOffset UpdatedAt { get; private set; }
     public int Version { get; private set; }
 
-    public SiteValues Values => JsonSerializer.Deserialize<SiteValues>(ValuesJson, Json)!;
+    /// <summary>Settings saved before reader formats existed read as <see cref="FormatValues.Default"/>.</summary>
+    public SiteValues Values => JsonSerializer.Deserialize<SiteValues>(ValuesJson, Json) is { } v
+        ? v with { Formats = v.Formats ?? FormatValues.Default }
+        : throw new InvalidOperationException("The site settings are not readable.");
 
     public void Set(SiteValues values, string by, DateTimeOffset now)
     {
@@ -85,7 +143,8 @@ public sealed partial class SiteSettings : AggregateRoot<int>, ITenantOwned
 
         var purge = (values.CdnPurgeKind ?? "none").Trim().ToLowerInvariant();
         if (!PurgeKinds.Contains(purge)) throw new DomainException($"The CDN purge kind is one of: {string.Join(", ", PurgeKinds)}.");
-        return new SiteValues(name, hosts, preferred, cultures, purge, Branding(values.Branding), Navigation(values.Navigation));
+        return new SiteValues(name, hosts, preferred, cultures, purge, Branding(values.Branding), Navigation(values.Navigation),
+            FormatValues.Normalize(values.Formats));
     }
 
     private static SiteBrandingValues? Branding(SiteBrandingValues? branding)

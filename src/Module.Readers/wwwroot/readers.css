@@ -56,3 +56,7 @@
 
 .rd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .rd-grid textarea { min-height: 6em; resize: vertical; font: inherit; }
+
+.rd-formats { border: 0; padding: 0; margin-block: 12px 0; display: grid; gap: 6px; }
+.rd-check { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rd-check code { color: var(--mud-palette-text-secondary); }

@@ -1061,6 +1061,32 @@ namespace soft.square.net.WebApi.Modules.Readers.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FormatsDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("consent")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Consent { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("exploration")]
+        public int Exploration { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("allowed")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<string> Allowed { get; set; } = new System.Collections.Generic.List<string>();
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class ResyncDto
     {
 
@@ -1140,6 +1166,10 @@ namespace soft.square.net.WebApi.Modules.Readers.Client
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.IReadOnlyList<SiteNavValue> Navigation { get; set; } = new System.Collections.Generic.List<SiteNavValue>();
 
+        [System.Text.Json.Serialization.JsonPropertyName("formats")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public FormatsDto Formats { get; set; } = new FormatsDto();
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -1216,6 +1246,9 @@ namespace soft.square.net.WebApi.Modules.Readers.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("navigation")]
         public System.Collections.Generic.IReadOnlyList<SiteNavValue>? Navigation { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("formats")]
+        public FormatsDto? Formats { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

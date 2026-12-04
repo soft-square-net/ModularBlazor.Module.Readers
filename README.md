@@ -91,7 +91,20 @@ The **Readers** menu, in Arabic (right to left) and English:
   state, last error and warnings (a name that could not be read, a file that is not public). With `readers.admin`:
   **Export again** for one post, and **Resync** for all of them. With `readers.breaking.send`: **Send as breaking**.
 - **Settings** (`/readers/settings`, `readers.admin`): the site's name per language, its hosts, its languages and
-  default language, and the CDN's purge kind.
+  default language, the CDN's purge kind, and **Reader formats** (below).
+
+**Reader formats** (Personalized Formatter F3) tell the public site how it may choose a post's format for a reader. A
+format is a page display of the post's kind in DynamicFields: `full` (Standard) or `full-{name}`.
+
+| Setting | Values |
+| --- | --- |
+| Consent mode | `off` (always the post's page) · `contextual` (default: device, language and the post; nothing stored, sent or asked) · `personalized` (asks; with consent, a profile kept in the reader's browser) · `measure` (as personalized, and a consented browser sends one anonymous count a view to Readers) |
+| Exploration | Percent of consented readers shown another allowed format, 0 to 50 (default 10) |
+| Allowed formats | The starters (Visual, Skim, Long read, Listen) and other `full-*` keys; `full` is always allowed. At most 20 |
+
+They are sent in `readers.site-settings-changed.v1` as `formats: { consent, exploration, allowed }`; the readers service
+and Module.Site keep them. Settings saved before F3 read as the defaults, and saving without `formats` keeps the stored
+ones.
 
 **Nothing is exported until the site settings are saved.** After the first save, and after a change of hosts or
 languages, run a **Resync**.

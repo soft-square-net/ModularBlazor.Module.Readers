@@ -81,6 +81,43 @@
         </div>
       </div>
       <p class="mud-typography mud-typography-body2 rd-muted">@L["After changing the languages or the first host name, start a resync so posts already public follow."]</p>
+
+      <h2 class="mud-typography mud-typography-h6">@L["Reader formats"]</h2>
+      <p class="mud-typography mud-typography-body2 rd-muted">@L["A format is another arrangement of the same post: Standard, Visual, Skim, Long read, Listen. Search engines and readers without a choice always get the post's own page."]</p>
+      <div class="rd-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-consent">@L["How readers get a format"]</label>
+          <div class="mud-input-wrapper">
+            <select id="rd-consent" class="mud-input-slot" @bind="_consent">
+              <option value="off">@L["Off: the post's own page only"]</option>
+              <option value="contextual">@L["Contextual only: by device, language and post"]</option>
+              <option value="personalized">@L["Personalized: also by the reader's habits, with consent"]</option>
+              <option value="measure">@L["Personalized and measured: also anonymous counts, with consent"]</option>
+            </select>
+          </div>
+          <p class="mud-input-helper-text">@ConsentHelp(_consent)</p>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-exploration">@L["Readers shown another format (percent)"]</label>
+          <div class="mud-input-wrapper"><input id="rd-exploration" class="mud-input-slot" type="number" min="0" max="50" dir="ltr" @bind="_exploration" /></div>
+          <p class="mud-input-helper-text">@L["Only readers who agreed. New formats need some readers to learn how they do."]</p>
+        </div>
+      </div>
+      <fieldset class="rd-formats">
+        <legend class="mud-input-label">@L["Allowed formats"]</legend>
+        @foreach (var key in Starters)
+        {
+          <label class="rd-check">
+            <input type="checkbox" checked="@_allowed.Contains(key)" @onchange="e => Toggle(key, e.Value is true)" />
+            <span>@StarterTitle(key)</span> <code dir="ltr">@key</code>
+          </label>
+        }
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="rd-other-formats">@L["Other format keys, separated by commas"]</label>
+          <div class="mud-input-wrapper"><input id="rd-other-formats" class="mud-input-slot" dir="ltr" placeholder="full-photo-story" @bind="_otherFormats" /></div>
+          <p class="mud-input-helper-text">@L["A post is shown a format only when its kind has that page display."]</p>
+        </div>
+      </fieldset>
       <div class="rd-actions">
         <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@Busy">@L["Save"]</button>
         @if (_site.UpdatedAt is { } at)
@@ -103,6 +140,36 @@
   private string _logo = "";
   private string _primary = "";
   private string _accent = "";
+  private string _consent = "contextual";
+  private int _exploration = 10;
+  private HashSet<string> _allowed = [];
+  private string _otherFormats = "";
+
+  /// <summary>DynamicFields' starter formats.</summary>
+  private static readonly string[] Starters = ["full", "full-visual", "full-skim", "full-long-read", "full-listen"];
+
+  private string StarterTitle(string key) => key switch
+  {
+    "full" => L["Standard"],
+    "full-visual" => L["Visual"],
+    "full-skim" => L["Skim"],
+    "full-long-read" => L["Long read"],
+    _ => L["Listen"]
+  };
+
+  private string ConsentHelp(string consent) => consent switch
+  {
+    "off" => L["Every reader gets the post's own page."],
+    "personalized" => L["Readers are asked first. A profile stays in their browser; nothing is sent."],
+    "measure" => L["Readers are asked first. Their browser also sends the format, the device and how far they read, without any id."],
+    _ => L["Nothing is stored in the browser and nothing is sent, so readers are not asked."]
+  };
+
+  private void Toggle(string key, bool on)
+  {
+    if (on) _allowed.Add(key);
+    else _allowed.Remove(key);
+  }
 
   private static List<string> Split(string text) =>
     [.. text.Split([',', '،', '\n', '\r', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -124,6 +191,10 @@
     _logo = site.LogoUrl ?? "";
     _primary = site.PrimaryColor ?? "";
     _accent = site.AccentColor ?? "";
+    _consent = site.Formats.Consent;
+    _exploration = site.Formats.Exploration;
+    _allowed = site.Formats.Allowed.Where(k => Starters.Contains(k)).ToHashSet(StringComparer.Ordinal);
+    _otherFormats = string.Join(", ", site.Formats.Allowed.Where(k => !Starters.Contains(k)));
   }
 
   private async Task SaveAsync()
@@ -144,6 +215,12 @@
       AccentColor = _accent,
       // The navigation is set through the API and kept.
       Navigation = [.. _site.Navigation],
+      Formats = new FormatsDto
+      {
+        Consent = _consent,
+        Exploration = _exploration,
+        Allowed = [.. Starters.Where(_allowed.Contains), .. Split(_otherFormats).Select(k => k.ToLowerInvariant())]
+      },
       Version = _site.Version
     })));
     if (saved) await MudTail.ToastAsync(L["The site settings were saved."], "success");

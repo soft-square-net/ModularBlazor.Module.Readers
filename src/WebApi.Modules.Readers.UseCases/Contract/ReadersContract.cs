@@ -73,7 +73,7 @@ public sealed record CdnSettings(string PurgeKind);
 /// <summary><c>readers.site-settings-changed.v1</c>. Secrets never travel.</summary>
 public sealed record SiteSettingsChanged(IReadOnlyList<string> Hosts, string DefaultCulture, IReadOnlyList<string> Cultures,
     IReadOnlyDictionary<string, string> Name, CdnSettings Cdn, SiteBranding? Branding = null,
-    IReadOnlyList<SiteNavItem>? Navigation = null);
+    IReadOnlyList<SiteNavItem>? Navigation = null, FormatSettings? Formats = null);
 
 /// <summary>What apps draw the site with: an https logo and <c>#RRGGBB</c> colors.</summary>
 public sealed record SiteBranding(string? LogoUrl, string? PrimaryColor, string? AccentColor);
@@ -91,6 +91,13 @@ public sealed record ConceptsChanged(IReadOnlyList<ReaderConcept> Concepts)
 public sealed record ReaderConcept(int Id, IReadOnlyDictionary<string, ConceptLabels> Labels, IReadOnlyList<int> Related, bool Retired);
 
 public sealed record ConceptLabels(IReadOnlyList<string> Preferred, IReadOnlyList<string> Alternate, IReadOnlyList<string> Hidden);
+
+/// <summary>
+/// <c>formats</c> of <c>readers.site-settings-changed.v1</c> (formatter F3): the mode (<c>off</c>, <c>contextual</c>,
+/// <c>personalized</c>, <c>measure</c>), the exploration percent and the allowed format keys. Module.Site reads the same
+/// event on-prem.
+/// </summary>
+public sealed record FormatSettings(string Consent, int Exploration, IReadOnlyList<string> Allowed);
 
 /// <summary><c>readers.breaking.v1</c>. <see cref="SentBy"/> is a display name.</summary>
 public sealed record BreakingNews(string Id, string PublicId, string Culture, string Title, string Url, DateTimeOffset SentAt,

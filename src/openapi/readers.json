@@ -440,6 +440,29 @@
           }
         }
       },
+      "FormatsDto": {
+        "required": [
+          "consent",
+          "exploration",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "consent": {
+            "type": "string"
+          },
+          "exploration": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "allowed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ResyncDto": {
         "required": [
           "startedAt",
@@ -494,7 +517,8 @@
           "logoUrl",
           "primaryColor",
           "accentColor",
-          "navigation"
+          "navigation",
+          "formats"
         ],
         "type": "object",
         "properties": {
@@ -559,6 +583,9 @@
             "items": {
               "$ref": "#/components/schemas/SiteNavValue"
             }
+          },
+          "formats": {
+            "$ref": "#/components/schemas/FormatsDto"
           }
         }
       },
@@ -627,22 +654,19 @@
             "type": [
               "null",
               "string"
-            ],
-            "default": null
+            ]
           },
           "primaryColor": {
             "type": [
               "null",
               "string"
-            ],
-            "default": null
+            ]
           },
           "accentColor": {
             "type": [
               "null",
               "string"
-            ],
-            "default": null
+            ]
           },
           "navigation": {
             "type": [
@@ -651,8 +675,17 @@
             ],
             "items": {
               "$ref": "#/components/schemas/SiteNavValue"
-            },
-            "default": null
+            }
+          },
+          "formats": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FormatsDto"
+              }
+            ]
           }
         }
       },
