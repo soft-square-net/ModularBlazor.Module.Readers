@@ -64,17 +64,19 @@ public sealed class FakeContent : IPublishedContent, IContentRecords
     public PublishedPost Publish(int postId, string title = "The news", string? content = null,
         DateTimeOffset? at = null, string category = "politics", params (string Culture, string Title)[] translations)
     {
-        var document = JsonSerializer.SerializeToElement(new
+        // Like Content: Title is the post's own language; a translation changes only the document's text.
+        JsonElement Document(string headline) => JsonSerializer.SerializeToElement(new
         {
             schemaId = "news", schemaVersion = 1,
-            content = JsonDocument.Parse(content ?? $$"""{ "headline": "{{title}}", "description": "Short." }""").RootElement,
+            content = JsonDocument.Parse(content ?? $$"""{ "headline": {{JsonSerializer.Serialize(headline)}}, "description": "Short." }""").RootElement,
             style = new { }, children = Array.Empty<object>()
         });
+        var document = Document(title);
         var post = new PublishedPost(postId, Id(postId), "news", category, title,
             at ?? new DateTimeOffset(2026, 11, 20, 8, 0, 0, TimeSpan.Zero), "news", 1, document,
             [.. translations.Select(t => t.Culture)], [], "news", $"/news/post-{postId}");
         Published[postId] = new Public(post, translations.ToDictionary(t => t.Culture,
-            t => post with { Title = t.Title, ServedLanguages = [t.Culture] }));
+            t => post with { Document = Document(t.Title), ServedLanguages = [t.Culture] }));
         Filings[postId] = new PostFiling(Id(postId), category, [category], null);
         return post;
     }

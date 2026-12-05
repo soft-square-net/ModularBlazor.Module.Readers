@@ -338,6 +338,49 @@ public sealed class ExportTests : IDisposable
         Upserts.Select(u => u.GetProperty("culture").GetString()).ShouldBe(["en", "ar"], ignoreOrder: true);
     }
 
+    [Fact]
+    public async Task Each_culture_takes_its_title_and_lead_alt_from_its_translation()
+    {
+        // Content's snapshot keeps the post's own title in Title; only the document is translated.
+        await _lab.SetUpSiteAsync("ar", "en");
+        var lead = Guid.NewGuid();
+        _lab.Media.Public.Add(lead);
+        _lab.Content.Publish(1, "Electric ferries", translations: ("ar", "عبّارات كهربائية"));
+        var ar = _lab.Content.Published[1].Translations["ar"];
+        _lab.Content.Published[1].Translations["ar"] = ar with
+        {
+            Document = JsonSerializer.SerializeToElement(new
+            {
+                schemaId = "news", schemaVersion = 1,
+                content = new { headline = "عبّارات كهربائية", description = "قصير", lead = lead.ToString() },
+                style = new { }, children = Array.Empty<object>()
+            })
+        };
+        await _lab.StateChangedAsync(1, "Published");
+
+        await _lab.ExportAsync(1);
+
+        var sent = Upserts.Single(u => u.GetProperty("culture").GetString() == "ar");
+        sent.GetProperty("title").GetString().ShouldBe("عبّارات كهربائية");
+        sent.GetProperty("media")[0].GetProperty("alt").GetString().ShouldBe("عبّارات كهربائية");
+        Upserts.Single(u => u.GetProperty("culture").GetString() == "en").GetProperty("title").GetString().ShouldBe("Electric ferries");
+    }
+
+    [Fact]
+    public async Task Without_a_unit_or_article_section_the_primary_category_is_the_section()
+    {
+        await _lab.SetUpSiteAsync("ar");
+        _lab.Content.Publish(1, "العنوان", category: "sport");
+        _lab.Content.Filings[1] = new PostFiling("pid1", "sport", ["sport", "politics"], null);
+        await _lab.StateChangedAsync(1, "Published");
+
+        await _lab.ExportAsync(1);
+
+        var section = Upserts.Single().GetProperty("section");
+        section.GetProperty("id").GetString().ShouldBe("c-sport");
+        section.GetProperty("name").GetString().ShouldBe("رياضة");
+    }
+
     // ---- events and sections ----
 
     [Fact]
