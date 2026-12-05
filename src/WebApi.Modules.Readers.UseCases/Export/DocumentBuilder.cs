@@ -31,11 +31,13 @@ internal sealed class DocumentBuilder(IContentRecords records, INameSources name
 
         var root = nodes.Count > 0 ? nodes[0] : null;
         var summary = root is null ? "" : Summary(root);
-        var title = post.Title;
+        // Content's Title is the post's own language; the snapshot's document carries the culture's translation.
+        var title = root is null ? post.Title : Headline(root) ?? post.Title;
         var permalink = string.IsNullOrWhiteSpace(post.CanonicalPath) ? $"/p/{context.PublicId}" : "/" + post.CanonicalPath.TrimStart('/');
         var slug = permalink[(permalink.TrimEnd('/').LastIndexOf('/') + 1)..].TrimEnd('/');
         var prefix = string.IsNullOrWhiteSpace(post.UrlPrefix) ? "p" : post.UrlPrefix.Trim('/');
 
+        var categories = await CategoriesAsync(context, culture, post.CategoryId, filing.Categories, ct);
         var html = await ViewAsync(context, culture, amp: false, ct);
         var amp = await ViewAsync(context, culture, amp: true, ct);
         var mediaRefs = await MediaAsync(context, title, nodes, ct);
@@ -45,8 +47,8 @@ internal sealed class DocumentBuilder(IContentRecords records, INameSources name
         return new DocumentUpserted(
             context.PublicId, post.Id, culture, 0, post.PostKind, permalink, slug, prefix, title, summary,
             post.PublishedAt, post.PublishedAt, languages,
-            await SectionAsync(context, culture, filing.UnitId, root, ct),
-            await CategoriesAsync(context, culture, post.CategoryId, filing.Categories, ct),
+            await SectionAsync(context, culture, filing.UnitId, root, ct) ?? PrimaryAsSection(categories),
+            categories,
             await KeywordsAsync(context, culture, nodes, ct),
             root is null ? [] : Authors(root),
             mediaRefs,
@@ -67,6 +69,18 @@ internal sealed class DocumentBuilder(IContentRecords records, INameSources name
             context.Warn($"Field {node.SchemaId} v{node.SchemaVersion} could not be read ({answer.Status}): its pictures, keywords and authors are left out.");
         return context.Fields[(node.SchemaId, node.SchemaVersion)] = answer.Value;
     }
+
+    private static string? Headline(Described root) =>
+        root.Meaning("headline", "name").Select(v => DocumentParts.Text(root.Node.Content, v.Key))
+            .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t))?.Trim()
+        ?? (DocumentParts.Text(root.Node.Content, "headline") is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null);
+
+    /// <summary>
+    /// With no unit and no articleSection, the primary category files the post: sites that organize by category still get
+    /// sections (lists, the app's sections and the search facet).
+    /// </summary>
+    private static NamedRef? PrimaryAsSection(IReadOnlyList<CategoryRef> categories) =>
+        categories.FirstOrDefault(c => c.Primary) is { } primary ? new NamedRef(primary.Id, primary.Name) : null;
 
     private static string Summary(Described root) =>
         root.Meaning("description").Select(v => DocumentParts.Text(root.Node.Content, v.Key)).FirstOrDefault(t => t is not null)
