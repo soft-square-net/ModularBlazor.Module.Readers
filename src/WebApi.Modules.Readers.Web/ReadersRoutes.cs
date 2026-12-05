@@ -23,6 +23,7 @@ public sealed class ReadersRoutes : ICarterModule
         SendBreaking.Map(readers);
         StartResync.Map(readers);
         GetSite.Map(readers);
+        ListSiteFormats.Map(readers);
         SaveSite.Map(readers);
     }
 }

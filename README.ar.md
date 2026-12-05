@@ -86,7 +86,7 @@ Content, ContentDesigner, names (on-prem) ─► Module.Readers ─► outbox �
 | --- | --- |
 | وضع الموافقة | `off` (صفحة الخبر دائمًا) · `contextual` (الافتراضي: حسب الجهاز واللغة والخبر؛ لا يُخزَّن شيء ولا يُرسل ولا يُسأل القارئ) · `personalized` (يسأل أولًا؛ ومع الموافقة ملف تفضيلات في متصفح القارئ) · `measure` (كالمخصّص، ويرسل المتصفح الموافق عدًّا مجهول الهوية لكل مشاهدة إلى Readers) |
 | الاستكشاف | نسبة القرّاء الموافقين الذين تُعرض عليهم صيغة أخرى مسموح بها، من 0 إلى 50 (الافتراضي 10) |
-| الصيغ المسموح بها | الصيغ الأولية (مرئية، سريعة، قراءة مطوّلة، استماع) ومفاتيح `full-*` أخرى؛ و`full` مسموحة دائمًا. 20 على الأكثر |
+| الصيغ المسموح بها | الصيغ الأولية (مرئية، سريعة، قراءة مطوّلة، استماع)، وصيغ الموقع الخاصة (عروض الصفحات `full-*` المنشورة لأنواع منشوراته، بعناوينها في DynamicFields، تُقرأ من أنواع Content ومن DynamicFields بعميل خدمة الوحدة)، ومفاتيح `full-*` أخرى تُكتب يدويًا؛ و`full` مسموحة دائمًا. 20 على الأكثر |
 
 تُرسل في `readers.site-settings-changed.v1` بالشكل `formats: { consent, exploration, allowed }`، وتحفظها خدمة القرّاء
 ووحدة Module.Site. الإعدادات المحفوظة قبل F3 تُقرأ بالقيم الافتراضية، والحفظ بلا `formats` يُبقي المحفوظ.
@@ -112,6 +112,7 @@ Content, ContentDesigner, names (on-prem) ─► Module.Readers ─► outbox �
 | `POST /posts/{postId}/export` | `readers.admin` |
 | `POST /resync` | `readers.admin` |
 | `GET /settings` و`PUT /settings` | `readers.admin` |
+| `GET /settings/formats` (صيغ الموقع الخاصة؛ و`read` قيمته false إذا تعذّر سؤال Content أو DynamicFields) | `readers.admin` |
 | `POST /posts/{postId}/breaking` `{ culture }` | `readers.breaking.send` |
 
 تعمل `readers.admin` و`readers.breaking.send` على الموقع كله، لذلك يجب منحهما **على مستوى المستأجر كاملًا**، ويُرفض

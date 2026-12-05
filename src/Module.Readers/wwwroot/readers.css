@@ -60,3 +60,4 @@
 .rd-formats { border: 0; padding: 0; margin-block: 12px 0; display: grid; gap: 6px; }
 .rd-check { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .rd-check code { color: var(--mud-palette-text-secondary); }
+.rd-kinds { font-size: .8rem; }

@@ -40,6 +40,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IPublishedContent>(sp => sp.GetRequiredService<ContentHttp>());
         services.AddScoped<IContentRecords>(sp => sp.GetRequiredService<ContentHttp>());
         services.AddScoped<INameSources, NamesHttp>();
+        services.AddScoped<IFormatSources, FormatsHttp>();
         services.AddScoped<IDesignViews, DesignViewsHttp>();
         services.AddScoped<IPublicMedia>(sp => new PublicMediaHttp(sp.GetRequiredService<ModuleHttp>().Client,
             sp.GetRequiredService<IOptions<ReadersOptions>>()));

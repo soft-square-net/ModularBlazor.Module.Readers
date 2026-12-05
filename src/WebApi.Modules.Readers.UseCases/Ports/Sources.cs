@@ -129,3 +129,18 @@ public interface IPublicMedia
 }
 
 public sealed record RenditionSize(int Width, int Height, string Url);
+
+/// <summary>
+/// A format the tenant has: a published page display <c>full-{name}</c> of one or more post kinds, with its title by
+/// culture (DynamicFields').
+/// </summary>
+public sealed record FormatChoice(string Key, IReadOnlyDictionary<string, string> Title, IReadOnlyList<string> Kinds);
+
+public interface IFormatSources
+{
+    /// <summary>
+    /// The tenant's formats: Content's post kinds, then each kind's published <c>full-*</c> page displays in DynamicFields,
+    /// one entry per key. Throws <see cref="SourceUnavailableException"/> when either cannot be asked.
+    /// </summary>
+    Task<SourceAnswer<IReadOnlyList<FormatChoice>>> FormatsAsync(CancellationToken ct);
+}

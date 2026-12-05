@@ -105,12 +105,20 @@
       </div>
       <fieldset class="rd-formats">
         <legend class="mud-input-label">@L["Allowed formats"]</legend>
-        @foreach (var key in Starters)
+        @foreach (var key in Choices)
         {
           <label class="rd-check">
             <input type="checkbox" checked="@_allowed.Contains(key)" @onchange="e => Toggle(key, e.Value is true)" />
-            <span>@StarterTitle(key)</span> <code dir="ltr">@key</code>
+            <span>@TitleOf(key)</span> <code dir="ltr">@key</code>
+            @if (_own.TryGetValue(key, out var own) && own.Kinds.Count > 0)
+            {
+              <span class="rd-muted rd-kinds" dir="ltr">@string.Join(", ", own.Kinds)</span>
+            }
           </label>
+        }
+        @if (_ownUnread)
+        {
+          <p class="mud-input-helper-text">@L["The site's own formats could not be read from DynamicFields; type their keys below."]</p>
         }
         <div class="mud-input-control">
           <label class="mud-input-label" for="rd-other-formats">@L["Other format keys, separated by commas"]</label>
@@ -148,6 +156,24 @@
   /// <summary>DynamicFields' starter formats.</summary>
   private static readonly string[] Starters = ["full", "full-visual", "full-skim", "full-long-read", "full-listen"];
 
+  /// <summary>The tenant's own formats: its post kinds' published full-* page displays, by key.</summary>
+  private Dictionary<string, FormatChoice> _own = new(StringComparer.Ordinal);
+  private bool _ownUnread;
+
+  /// <summary>What the page offers as boxes: the starters, then the tenant's own formats.</summary>
+  private IEnumerable<string> Choices => Starters.Concat(_own.Keys.Where(k => !Starters.Contains(k)).Order(StringComparer.Ordinal));
+
+  /// <summary>A starter's title in the page's language; an own format's DynamicFields title in it (else English, else any).</summary>
+  private string TitleOf(string key)
+  {
+    if (Starters.Contains(key) && !_own.ContainsKey(key)) return StarterTitle(key);
+    if (!_own.TryGetValue(key, out var own) || own.Title.Count == 0) return Starters.Contains(key) ? StarterTitle(key) : key;
+    var language = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    return own.Title.TryGetValue(language, out var title) && !string.IsNullOrWhiteSpace(title) ? title
+      : own.Title.TryGetValue("en", out var en) && !string.IsNullOrWhiteSpace(en) ? en
+      : own.Title.Values.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t)) ?? key;
+  }
+
   private string StarterTitle(string key) => key switch
   {
     "full" => L["Standard"],
@@ -176,7 +202,16 @@
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
-    if (firstRender) await RunAsync(async () => Show(await Api.GetSiteAsync()), toast: false);
+    if (!firstRender) return;
+    // The tenant's own formats first, so the saved choice can tick them; the page works without them.
+    var read = await RunAsync(async () =>
+    {
+      var choices = await Api.ListSiteFormatsAsync();
+      _own = choices.Formats.Where(f => !string.IsNullOrEmpty(f.Key)).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+      _ownUnread = !choices.Read;
+    }, toast: false);
+    if (!read) _ownUnread = true;
+    await RunAsync(async () => Show(await Api.GetSiteAsync()), toast: false);
   }
 
   private void Show(SiteDto site)
@@ -193,8 +228,9 @@
     _accent = site.AccentColor ?? "";
     _consent = site.Formats.Consent;
     _exploration = site.Formats.Exploration;
-    _allowed = site.Formats.Allowed.Where(k => Starters.Contains(k)).ToHashSet(StringComparer.Ordinal);
-    _otherFormats = string.Join(", ", site.Formats.Allowed.Where(k => !Starters.Contains(k)));
+    var offered = Choices.ToHashSet(StringComparer.Ordinal);
+    _allowed = site.Formats.Allowed.Where(offered.Contains).ToHashSet(StringComparer.Ordinal);
+    _otherFormats = string.Join(", ", site.Formats.Allowed.Where(k => !offered.Contains(k)));
   }
 
   private async Task SaveAsync()
@@ -219,7 +255,7 @@
       {
         Consent = _consent,
         Exploration = _exploration,
-        Allowed = [.. Starters.Where(_allowed.Contains), .. Split(_otherFormats).Select(k => k.ToLowerInvariant())]
+        Allowed = [.. Choices.Where(_allowed.Contains), .. Split(_otherFormats).Select(k => k.ToLowerInvariant()).Where(k => !_allowed.Contains(k))]
       },
       Version = _site.Version
     })));
