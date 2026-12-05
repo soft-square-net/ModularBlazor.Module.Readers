@@ -100,7 +100,7 @@ format is a page display of the post's kind in DynamicFields: `full` (Standard) 
 | --- | --- |
 | Consent mode | `off` (always the post's page) · `contextual` (default: device, language and the post; nothing stored, sent or asked) · `personalized` (asks; with consent, a profile kept in the reader's browser) · `measure` (as personalized, and a consented browser sends one anonymous count a view to Readers) |
 | Exploration | Percent of consented readers shown another allowed format, 0 to 50 (default 10) |
-| Allowed formats | The starters (Visual, Skim, Long read, Listen) and other `full-*` keys; `full` is always allowed. At most 20 |
+| Allowed formats | The starters (Visual, Skim, Long read, Listen), the site's own formats (its post kinds' published `full-*` page displays, with their DynamicFields titles, read through Content's kinds and DynamicFields with the module's service client), and other `full-*` keys typed in; `full` is always allowed. At most 20 |
 
 They are sent in `readers.site-settings-changed.v1` as `formats: { consent, exploration, allowed }`; the readers service
 and Module.Site keep them. Settings saved before F3 read as the defaults, and saving without `formats` keeps the stored
@@ -127,6 +127,7 @@ Under `/api/readers`, for a signed-in caller in a tenant.
 | `POST /posts/{postId}/export` | `readers.admin` |
 | `POST /resync` | `readers.admin` |
 | `GET /settings`, `PUT /settings` | `readers.admin` |
+| `GET /settings/formats` (the site's own formats; `read` false when Content or DynamicFields could not be asked) | `readers.admin` |
 | `POST /posts/{postId}/breaking` `{ culture }` | `readers.breaking.send` |
 
 `readers.admin` and `readers.breaking.send` act on the whole site, so they must be granted **for the whole tenant**. A

@@ -41,6 +41,34 @@ public sealed class GetSiteHandler(IReadersStore store, IAccessScopes access) : 
             : Result<SiteDto>.Forbidden(AccessExtensions.TenantWideOnly);
 }
 
+/// <summary>
+/// The formats the tenant has, for the settings page to offer: <see cref="Formats"/> are the published <c>full-*</c> page
+/// displays of its post kinds. <see cref="Read"/> false: Content or DynamicFields could not be asked (the page then offers
+/// the starter formats only).
+/// </summary>
+public sealed record SiteFormatChoicesDto(bool Read, IReadOnlyList<FormatChoice> Formats);
+
+public sealed record ListSiteFormatsQuery : IQuery<Result<SiteFormatChoicesDto>>;
+
+public sealed class ListSiteFormatsHandler(IFormatSources sources, IAccessScopes access)
+    : IQueryHandler<ListSiteFormatsQuery, Result<SiteFormatChoicesDto>>
+{
+    public async ValueTask<Result<SiteFormatChoicesDto>> Handle(ListSiteFormatsQuery query, CancellationToken ct)
+    {
+        if (!await access.IsTenantWideAsync(ReadersPermissions.Admin, ct))
+            return Result<SiteFormatChoicesDto>.Forbidden(AccessExtensions.TenantWideOnly);
+        try
+        {
+            var answer = await sources.FormatsAsync(ct);
+            return answer.Value is { } formats ? new SiteFormatChoicesDto(true, formats) : new SiteFormatChoicesDto(false, []);
+        }
+        catch (SourceUnavailableException)
+        {
+            return new SiteFormatChoicesDto(false, []);
+        }
+    }
+}
+
 /// <summary>Saves the site and tells the public side. The first save switches the export on.</summary>
 public sealed record SaveSiteCommand(SiteValues Values, int Version) : ICommand<Result<SiteDto>>;
 

@@ -49,6 +49,46 @@ public sealed class HttpSourcesTests
         """;
 
     [Fact]
+    public async Task The_tenants_formats_are_its_kinds_published_full_displays()
+    {
+        var (gateway, server) = Gateway(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/api/content/kinds" => Json(HttpStatusCode.OK, """[{ "key": "post.news" }, { "key": "post.article" }, { "key": "post.news" }]"""),
+            "/api/dynamicfields/fields/post.news/displays" => Json(HttpStatusCode.OK, """
+                [{ "key": "full", "title": { "en": "Standard" }, "latestRevision": 2 },
+                 { "key": "full-quick-read", "title": { "ar": "قراءة سريعة", "en": "Quick read" }, "latestRevision": 1 },
+                 { "key": "full-draft-only", "title": { "en": "Draft" }, "latestRevision": 0 },
+                 { "key": "card", "title": { "en": "Card" }, "latestRevision": 3 }]
+                """),
+            "/api/dynamicfields/fields/post.article/displays" => Json(HttpStatusCode.OK, """
+                [{ "key": "full-quick-read", "title": { "en": "Quick" }, "latestRevision": 4 },
+                 { "key": "full-skim", "title": {}, "latestRevision": 1 }]
+                """),
+            _ => Json(HttpStatusCode.NotFound, "")
+        });
+
+        var answer = await new FormatsHttp(gateway).FormatsAsync(Ct);
+
+        answer.Status.ShouldBe(SourceStatus.Ok);
+        answer.Value!.Select(f => (f.Key, string.Join(",", f.Kinds))).ShouldBe(
+            [("full-quick-read", "post.news,post.article"), ("full-skim", "post.article")]);
+        answer.Value![0].Title["ar"].ShouldBe("قراءة سريعة");
+        server.Requests.Where(r => r.Url != "/connect/token").Select(r => r.Url).ShouldBe(
+            ["/api/content/kinds", "/api/dynamicfields/fields/post.news/displays", "/api/dynamicfields/fields/post.article/displays"]);
+        server.Requests.Where(r => r.Url != "/connect/token").ShouldAllBe(r => r.Authorization == "Bearer service-token");
+    }
+
+    [Fact]
+    public async Task Formats_are_not_offered_when_the_service_client_may_not_read_them()
+    {
+        var (gateway, _) = Gateway(request => request.RequestUri!.AbsolutePath == "/api/content/kinds"
+            ? Json(HttpStatusCode.OK, """[{ "key": "post.news" }]""")
+            : Json(HttpStatusCode.Forbidden, ""));
+
+        (await new FormatsHttp(gateway).FormatsAsync(Ct)).Status.ShouldBe(SourceStatus.Denied);
+    }
+
+    [Fact]
     public async Task The_published_post_is_read_as_an_anonymous_reader_reads_it()
     {
         var (gateway, server) = Gateway(_ => Json(HttpStatusCode.OK, PublicPost));

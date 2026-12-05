@@ -259,6 +259,27 @@
           }
         }
       }
+    },
+    "/api/readers/settings/formats": {
+      "get": {
+        "tags": [
+          "Readers"
+        ],
+        "summary": "The formats the tenant has: its post kinds' published full-* page displays, with their titles. read is false when Content or DynamicFields could not be asked.",
+        "operationId": "Readers_ListSiteFormats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteFormatChoicesDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -440,6 +461,31 @@
           }
         }
       },
+      "FormatChoice": {
+        "required": [
+          "key",
+          "title",
+          "kinds"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "FormatsDto": {
         "required": [
           "consent",
@@ -586,6 +632,24 @@
           },
           "formats": {
             "$ref": "#/components/schemas/FormatsDto"
+          }
+        }
+      },
+      "SiteFormatChoicesDto": {
+        "required": [
+          "read",
+          "formats"
+        ],
+        "type": "object",
+        "properties": {
+          "read": {
+            "type": "boolean"
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormatChoice"
+            }
           }
         }
       },

@@ -98,5 +98,6 @@
   "Every reader gets the post's own page.": "يحصل كل قارئ على صفحة المنشور الأصلية.",
   "Readers are asked first. A profile stays in their browser; nothing is sent.": "يُسأل القرّاء أولًا. يبقى ملف التفضيلات في متصفحهم ولا يُرسل شيء.",
   "Readers are asked first. Their browser also sends the format, the device and how far they read, without any id.": "يُسأل القرّاء أولًا. ويرسل متصفحهم أيضًا الصيغة ونوع الجهاز ومدى ما قرؤوه، دون أي معرّف.",
-  "Nothing is stored in the browser and nothing is sent, so readers are not asked.": "لا يُخزَّن شيء في المتصفح ولا يُرسل شيء، لذلك لا يُسأل القرّاء."
+  "Nothing is stored in the browser and nothing is sent, so readers are not asked.": "لا يُخزَّن شيء في المتصفح ولا يُرسل شيء، لذلك لا يُسأل القرّاء.",
+  "The site's own formats could not be read from DynamicFields; type their keys below.": "تعذّرت قراءة صيغ الموقع الخاصة من DynamicFields؛ اكتب مفاتيحها أدناه."
 }

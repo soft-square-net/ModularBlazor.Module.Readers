@@ -16,6 +16,19 @@ public sealed class GetSite : IEndpoint
         (await sender.Send(new GetSiteQuery(), ct)).ToOkResult();
 }
 
+/// <summary>GET /settings/formats: the tenant's own formats (its post kinds' published <c>full-*</c> page displays).</summary>
+public sealed class ListSiteFormats : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
+        app.MapGet("/settings/formats", HandleAsync)
+            .RequirePermission(ReadersPermissions.Admin)
+            .WithName("Readers_ListSiteFormats")
+            .WithSummary("The formats the tenant has: its post kinds' published full-* page displays, with their titles. read is false when Content or DynamicFields could not be asked.");
+
+    private static async Task<Results<Ok<SiteFormatChoicesDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new ListSiteFormatsQuery(), ct)).ToOkResult();
+}
+
 /// <summary>PUT /settings: save the site and tell the public side.</summary>
 public sealed class SaveSite : IEndpoint
 {

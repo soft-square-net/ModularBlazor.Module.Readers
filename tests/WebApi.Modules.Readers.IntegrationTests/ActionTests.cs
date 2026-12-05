@@ -167,6 +167,33 @@ public sealed class ActionTests : IDisposable
         _lab.Events.Sent.Count.ShouldBe(1);
     }
 
+    private sealed class Formats(Func<SourceAnswer<IReadOnlyList<FormatChoice>>> answer) : IFormatSources
+    {
+        public Task<SourceAnswer<IReadOnlyList<FormatChoice>>> FormatsAsync(CancellationToken ct) => Task.FromResult(answer());
+    }
+
+    [Fact]
+    public async Task The_settings_offer_the_tenants_own_formats_and_say_when_they_could_not_be_read()
+    {
+        IReadOnlyList<FormatChoice> own = [new("full-quick-read", new Dictionary<string, string> { ["ar"] = "قراءة سريعة" }, ["post.news"])];
+
+        var read = await new ListSiteFormatsHandler(new Formats(() => SourceAnswer<IReadOnlyList<FormatChoice>>.Ok(own)), _lab.Access)
+            .Handle(new ListSiteFormatsQuery(), Ct);
+        (read.Value.Read, read.Value.Formats.Single().Key).ShouldBe((true, "full-quick-read"));
+
+        var denied = await new ListSiteFormatsHandler(new Formats(() => SourceAnswer<IReadOnlyList<FormatChoice>>.Denied), _lab.Access)
+            .Handle(new ListSiteFormatsQuery(), Ct);
+        (denied.Value.Read, denied.Value.Formats.Count).ShouldBe((false, 0));
+
+        var down = await new ListSiteFormatsHandler(new Formats(() => throw new SourceUnavailableException("DynamicFields", "down")), _lab.Access)
+            .Handle(new ListSiteFormatsQuery(), Ct);
+        (down.Value.Read, down.Value.Formats.Count).ShouldBe((false, 0));
+
+        _lab.Granted.Remove(ReadersPermissions.Admin);
+        (await new ListSiteFormatsHandler(new Formats(() => SourceAnswer<IReadOnlyList<FormatChoice>>.Ok(own)), _lab.Access)
+            .Handle(new ListSiteFormatsQuery(), Ct)).Status.ShouldBe(ResultStatus.Forbidden);
+    }
+
     [Fact]
     public async Task Settings_and_resync_need_readers_admin_for_the_whole_tenant()
     {
