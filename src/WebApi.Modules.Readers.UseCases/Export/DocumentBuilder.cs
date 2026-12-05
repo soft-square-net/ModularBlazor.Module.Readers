@@ -163,14 +163,23 @@ internal sealed class DocumentBuilder(IContentRecords records, INameSources name
         {
             foreach (var value in node.Of("Asset"))
             {
-                foreach (var text in DocumentParts.Texts(node.Node.Content, value.Key))
+                foreach (var item in DocumentParts.Items(node.Node.Content, value.Key))
                 {
-                    if (!Guid.TryParse(text, out var file) || !seen.Add(file)) continue;
-                    if (await PublicUrlAsync(context, file, ct) is not { } url) continue;
+                    var gone = DocumentParts.Withdrawn(item);
+                    if ((gone?.File ?? DocumentParts.FileId(item)) is not { } file || !seen.Add(file)) continue;
+                    // A withdrawn file is named without asking Storage: it has no address.
+                    var url = gone is null ? await PublicUrlAsync(context, file, ct) : null;
+                    if (gone is null && url is null) continue;
                     var role = node.Root && value.SchemaProperty == "image" && !led ? "lead"
                         : node.Root && value.SchemaProperty == "thumbnailUrl" ? "thumbnail"
                         : "body";
                     led |= role == "lead";
+                    if (gone is not null)
+                    {
+                        result.Add(new MediaRef(ReaderIds.File(file.ToString()), null, "", gone.Width, gone.Height, role,
+                            Withdrawn: new WithdrawnMedia(gone.Reason, gone.At)));
+                        continue;
+                    }
                     var content = node.Node.Content;
                     var alt = DocumentParts.Text(content, "alt") ?? DocumentParts.Text(content, "alternativeHeadline")
                         ?? DocumentParts.Text(content, "caption") ?? (role == "lead" ? title : "");

@@ -83,6 +83,21 @@ has them, `content.post-published.v1`, `content.post-updated.v1` and `content.po
 With an older Content, those three are missing: a translation change is exported with the post's next change or a
 resync, `redirectsFrom` is empty and the reason is always `unpublished`.
 
+### Withdrawn files (MD3)
+
+When Storage withdraws a file, Content replaces it in the live posts with a placeholder and raises
+`content.post-updated.v1` (change `asset-withdrawn`), so the post is exported again. In that document:
+
+- the file's `media` entry has `url: null`, no `alt` or `sizes`, and `withdrawn: {reason, at}`
+  (`reason`: `legal`, `rights` or `editorial`). `id`, `role` and the size (when known) stay, so a withdrawn lead image
+  keeps its place;
+- its `image`, `video` or `audio` block has `url: null`, `withdrawn`, `mediaId` and the size, without caption, alternative
+  text or credit; a gallery still names it in `mediaIds`.
+
+Entries without a withdrawn file have no `withdrawn` property. Readers drop their cached copies of that id and show
+"Image withdrawn". Posts Content could not find (no hold on the file) are not corrected; the file's address then answers
+`410 Gone` all the same. Update the Readers service before or together with this module.
+
 ## The pages
 
 The **Readers** menu, in Arabic (right to left) and English:
