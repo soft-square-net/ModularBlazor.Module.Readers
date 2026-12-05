@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace soft.square.net.WebApi.Modules.Readers.UseCases.Contract;
 
@@ -32,9 +33,19 @@ public sealed record CategoryRef(string Id, string Name, bool Primary);
 
 public sealed record KeywordRef(int ConceptId, string Label);
 
+/// <param name="Url">The file's public address; null when it was withdrawn.</param>
 /// <param name="Sizes">Storage renditions of a public image (webp, the whole picture), smallest first; null for other files.</param>
-public sealed record MediaRef(string Id, string Url, string Alt, int? Width, int? Height, string Role,
-    IReadOnlyList<ImageSize>? Sizes = null);
+/// <param name="Withdrawn">
+/// Set when the file was withdrawn (MD3): no address, no text; the width and height (when known) keep the layout. Readers
+/// drop their cached copies of this id and draw a placeholder.
+/// </param>
+public sealed record MediaRef(string Id, string? Url, string Alt, int? Width, int? Height, string Role,
+    IReadOnlyList<ImageSize>? Sizes = null,
+    // Left out when null, so documents without a withdrawn file hash as before and keep their updatedAt.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WithdrawnMedia? Withdrawn = null);
+
+/// <param name="Reason"><c>legal</c>, <c>rights</c> or <c>editorial</c>.</param>
+public sealed record WithdrawnMedia(string Reason, DateTimeOffset At);
 
 public sealed record ImageSize(int Width, int Height, string Url);
 

@@ -124,6 +124,67 @@ public sealed class AppExportTests : IDisposable
     }
 
     [Fact]
+    public async Task A_withdrawn_file_goes_out_marked_without_an_address()
+    {
+        await _lab.SetUpSiteAsync("en");
+        var lead = Guid.NewGuid();
+        var body = Guid.NewGuid();
+        // Public on purpose: a placeholder must not even ask Storage.
+        _lab.Media.Public.UnionWith([lead, body]);
+        object Placeholder(Guid file, int? width = null, int? height = null) => new
+        {
+            withdrawn = new { reason = "legal", at = "2026-12-05T10:00:00Z" }, mediaId = (string?)null, itemId = file.ToString(),
+            width, height
+        };
+        var content = JsonSerializer.Serialize(new { headline = "H", description = "D", lead = Placeholder(lead, 1200, 675) });
+        PublishWithBody(
+        [
+            Node("block.image", new { image = Placeholder(body) }),
+            Node("block.gallery", new { title = "Photos" }, [Node("block.image", new { image = Placeholder(body) })]),
+            Node("block.video", new { title = "Clip", video = Placeholder(body) }),
+            Node("block.audio", new { title = "Sound", audio = Placeholder(body) })
+        ], content: content);
+
+        await ExportAsync();
+
+        var media = Upsert.GetProperty("media").EnumerateArray().First();
+        media.GetProperty("id").GetString().ShouldBe($"f-{lead}");
+        media.GetProperty("role").GetString().ShouldBe("lead");
+        media.GetProperty("url").ValueKind.ShouldBe(JsonValueKind.Null);
+        media.GetProperty("alt").GetString().ShouldBe("");
+        media.GetProperty("width").GetInt32().ShouldBe(1200);
+        media.GetProperty("height").GetInt32().ShouldBe(675);
+        media.GetProperty("withdrawn").GetProperty("reason").GetString().ShouldBe("legal");
+        media.GetProperty("withdrawn").GetProperty("at").GetDateTimeOffset()
+            .ShouldBe(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero));
+
+        var blocks = Upsert.GetProperty("views").GetProperty("blocks").GetProperty("blocks").EnumerateArray().ToList();
+        blocks.Select(b => b.GetProperty("type").GetString()).ShouldBe(["image", "gallery", "video", "audio"]);
+        foreach (var block in blocks.Where(b => b.GetProperty("type").GetString() != "gallery"))
+        {
+            block.GetProperty("mediaId").GetString().ShouldBe($"f-{body}");
+            block.GetProperty("url").ValueKind.ShouldBe(JsonValueKind.Null);
+            block.GetProperty("withdrawn").GetProperty("reason").GetString().ShouldBe("legal");
+        }
+        blocks[1].GetProperty("mediaIds")[0].GetString().ShouldBe($"f-{body}");
+        // No address of either file anywhere in what left.
+        _lab.Events.Everything.ShouldNotContain("files.example.com");
+    }
+
+    [Fact]
+    public async Task A_document_without_withdrawn_files_does_not_mention_them()
+    {
+        await _lab.SetUpSiteAsync("en");
+        var lead = Guid.NewGuid();
+        _lab.Media.Public.Add(lead);
+        PublishWithBody([], content: $$"""{ "headline": "H", "description": "D", "lead": "{{lead}}" }""");
+
+        await ExportAsync();
+
+        Upsert.GetProperty("media")[0].TryGetProperty("withdrawn", out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task An_archived_post_says_so_and_a_post_without_body_blocks_has_none()
     {
         await _lab.SetUpSiteAsync("en");

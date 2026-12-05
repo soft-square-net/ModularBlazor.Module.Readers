@@ -12,8 +12,9 @@ namespace soft.square.net.WebApi.Modules.Readers.UseCases.Export;
 /// starter blocks: <c>block.body</c>, <c>block.section</c>, <c>block.heading</c>, <c>block.text</c>, <c>block.paragraph</c>
 /// (formatted HTML, read into paragraphs, headings, lists and quotes), <c>block.quote</c>, <c>block.image</c>,
 /// <c>block.gallery</c>, <c>block.video</c> and <c>block.audio</c>. Other fields are walked into for their children.
-/// Only public files are named; a block whose file is not public is left out. Links are kept only to http(s), mailto and
-/// site paths. Nothing is rendered: the app draws the blocks.
+/// Only public files are named; a block whose file is not public is left out, except a withdrawn one (MD3), which keeps
+/// its place with no address and no text of its own. Links are kept only to http(s), mailto and site paths. Nothing is
+/// rendered: the app draws the blocks.
 /// </summary>
 internal static partial class BlockBuilder
 {
@@ -81,7 +82,9 @@ internal static partial class BlockBuilder
                     if (await VideoAsync(content) is { } video) blocks.Add(video);
                     return;
                 case "block.audio":
-                    if (await FileAsync(content, "audio") is { } audio)
+                    if (Gone(content, "audio") is { } goneAudio)
+                        blocks.Add(Placeholder("audio", goneAudio));
+                    else if (await FileAsync(content, "audio") is { } audio)
                         blocks.Add(new JsonObject
                         {
                             ["type"] = "audio", ["url"] = audio.Url, ["title"] = DocumentParts.Text(content, "title")
@@ -95,8 +98,23 @@ internal static partial class BlockBuilder
                 await NodeAsync(child, schema == "block.section" ? depth + 1 : depth);
         }
 
+        private static DocumentParts.WithdrawnFile? Gone(JsonElement content, string key) =>
+            DocumentParts.Items(content, key).Select(DocumentParts.Withdrawn).FirstOrDefault(w => w is not null);
+
+        /// <summary>A block whose file was withdrawn: its place and size, and why.</summary>
+        private static JsonObject Placeholder(string type, DocumentParts.WithdrawnFile gone) => new()
+        {
+            ["type"] = type,
+            ["mediaId"] = ReaderIds.File(gone.File.ToString()),
+            ["url"] = null,
+            ["width"] = gone.Width,
+            ["height"] = gone.Height,
+            ["withdrawn"] = JsonSerializer.SerializeToNode(new WithdrawnMedia(gone.Reason, gone.At), JsonSerializerOptions.Web)
+        };
+
         private async Task<JsonObject?> ImageAsync(JsonElement content)
         {
+            if (Gone(content, "image") is { } gone) return Placeholder("image", gone);
             if (await FileAsync(content, "image") is not { } file) return null;
             return new JsonObject
             {
@@ -115,8 +133,8 @@ internal static partial class BlockBuilder
             if (node.TryGetProperty("children", out var children) && children.ValueKind == JsonValueKind.Array)
                 foreach (var child in children.EnumerateArray())
                     if (child.ValueKind == JsonValueKind.Object && child.TryGetProperty("content", out var c)
-                        && await FileAsync(c, "image") is { } file)
-                        ids.Add(ReaderIds.File(file.Id.ToString()));
+                        && (Gone(c, "image")?.File ?? (await FileAsync(c, "image"))?.Id) is { } file)
+                        ids.Add(ReaderIds.File(file.ToString()));
             if (ids.Count == 0) return;
             blocks.Add(new JsonObject
             {
@@ -129,6 +147,7 @@ internal static partial class BlockBuilder
         {
             if (DocumentParts.Text(content, "embedUrl") is { } embed && SafeLink(embed) is { } url && url.StartsWith("https://", StringComparison.Ordinal))
                 return new JsonObject { ["type"] = "embed", ["provider"] = Provider(url), ["url"] = url, ["title"] = DocumentParts.Text(content, "title") };
+            if (Gone(content, "video") is { } gone) return Placeholder("video", gone);
             if (await FileAsync(content, "video") is not { } file) return null;
             var poster = await FileAsync(content, "thumbnail");
             return new JsonObject
