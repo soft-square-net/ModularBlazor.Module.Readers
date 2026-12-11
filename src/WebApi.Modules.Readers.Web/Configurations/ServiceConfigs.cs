@@ -30,6 +30,7 @@ public static class ServiceConfigs
         services.AddIntegrationHandler<PostLiveHandler>(ReadersSubscriptions.PostPublished);
         services.AddIntegrationHandler<PostLiveHandler>(ReadersSubscriptions.PostUpdated);
         services.AddIntegrationHandler<PostRemovedHandler>(ReadersSubscriptions.PostUnpublished);
+        services.AddIntegrationHandler<DesignPublishedHandler>(ReadersSubscriptions.DesignPublished);
         services.AddIntegrationHandler<UnitRenamedHandler>(ReadersSubscriptions.UnitUpdated);
 
         services.AddMediatorSourceGen();
