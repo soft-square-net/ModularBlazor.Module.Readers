@@ -252,6 +252,7 @@ public sealed class Lab : IDisposable
             ReadersSubscriptions.UnitUpdated => new UnitRenamedHandler(store, new EfRepository<PostExport>(context), Events),
             ReadersSubscriptions.PostCategoriesChanged or ReadersSubscriptions.PostUnitChanged => new PostFiledHandler(store, Clock),
             ReadersSubscriptions.PostPublished or ReadersSubscriptions.PostUpdated => new PostLiveHandler(store, Clock),
+            ReadersSubscriptions.DesignPublished => new DesignPublishedHandler(store, Clock),
             ReadersSubscriptions.PostUnpublished => new PostRemovedHandler(store, Clock),
             _ => new PostEventHandler(store, Clock)
         };

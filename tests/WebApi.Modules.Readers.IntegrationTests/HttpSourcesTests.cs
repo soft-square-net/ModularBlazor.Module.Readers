@@ -161,6 +161,48 @@ public sealed class HttpSourcesTests
         server.Requests.Single().Authorization.ShouldBeNull();
     }
 
+    private static HttpResponseMessage Page(string outputs, string html = "<html>page</html>")
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(html, Encoding.UTF8, "text/html") };
+        response.Headers.Add("X-Design-Outputs", outputs);
+        return response;
+    }
+
+    [Fact]
+    public async Task A_responsive_design_is_asked_without_a_view()
+    {
+        var (gateway, server) = Gateway(_ => Page("responsive"));
+
+        var view = await new DesignViewsHttp(gateway).RenderAsync("pid1", "ar", amp: false, Ct);
+
+        view.Value.ShouldBe("<html>page</html>");
+        server.Requests.Where(r => r.Url.Contains("/render/")).Select(r => r.Url).ShouldBe(["/api/contentdesigner/render/pid1?culture=ar"]);
+    }
+
+    [Theory]
+    [InlineData("mobile,desktop")]
+    [InlineData("mobile,tablet,desktop")]
+    public async Task A_design_with_a_page_per_view_is_asked_for_the_mobile_view(string outputs)
+    {
+        var (gateway, server) = Gateway(request => Page(outputs, request.RequestUri!.Query.Contains("view=mobile") ? "mobile page" : "first"));
+
+        var view = await new DesignViewsHttp(gateway).RenderAsync("pid1", "ar", amp: false, Ct);
+
+        view.Value.ShouldBe("mobile page");
+        server.Requests.Where(r => r.Url.Contains("/render/")).Select(r => r.Url)
+            .ShouldBe(["/api/contentdesigner/render/pid1?culture=ar", "/api/contentdesigner/render/pid1?culture=ar&view=mobile"]);
+    }
+
+    [Fact]
+    public async Task The_AMP_page_is_never_asked_for_a_view()
+    {
+        var (gateway, server) = Gateway(_ => Page("mobile,desktop"));
+
+        await new DesignViewsHttp(gateway).RenderAsync("pid1", "ar", amp: true, Ct);
+
+        server.Requests.Where(r => r.Url.Contains("/render/")).Select(r => r.Url).ShouldBe(["/api/contentdesigner/render/pid1/amp?culture=ar"]);
+    }
+
     [Fact]
     public async Task A_failing_ContentDesigner_fails_the_export()
     {

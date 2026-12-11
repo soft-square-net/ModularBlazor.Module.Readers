@@ -15,17 +15,37 @@ public sealed class DesignViewsHttp(ModuleGateway gateway) : IDesignViews
 {
     private const string Source = "ContentDesigner";
 
+    /// <summary>
+    /// Asks without a <c>view</c> first (a design with one web page answers it for every device). When ContentDesigner says
+    /// the design has a page per view (<c>X-Design-Outputs</c> is not <c>responsive</c>), asks again for <c>view=mobile</c>:
+    /// the reader app is the mobile audience and never picks by device. The AMP page has no views.
+    /// </summary>
     public async Task<SourceAnswer<string>> RenderAsync(string publicId, string culture, bool amp, CancellationToken ct)
     {
-        var path = $"/api/contentdesigner/render/{Uri.EscapeDataString(publicId)}{(amp ? "/amp" : "")}?culture={Uri.EscapeDataString(culture)}";
+        var path = Path(publicId, culture, amp, view: null);
+        var (answer, perView) = await GetAsync(path, ct);
+        if (amp || !perView) return answer;
+        return (await GetAsync(Path(publicId, culture, amp, ViewMobile), ct)).Answer;
+    }
+
+    public const string ViewMobile = "mobile";
+
+    private static string Path(string publicId, string culture, bool amp, string? view) =>
+        $"/api/contentdesigner/render/{Uri.EscapeDataString(publicId)}{(amp ? "/amp" : "")}?culture={Uri.EscapeDataString(culture)}"
+        + (view is null ? "" : $"&view={view}");
+
+    private async Task<(SourceAnswer<string> Answer, bool PerView)> GetAsync(string path, CancellationToken ct)
+    {
         using var response = await gateway.GetPublicAsync(Source, path, ct);
-        if (response.StatusCode == HttpStatusCode.NotFound) return SourceAnswer<string>.NotFound;
-        if (response.StatusCode == HttpStatusCode.Unauthorized) return SourceAnswer<string>.Denied;
+        if (response.StatusCode == HttpStatusCode.NotFound) return (SourceAnswer<string>.NotFound, false);
+        if (response.StatusCode == HttpStatusCode.Unauthorized) return (SourceAnswer<string>.Denied, false);
         if (!response.IsSuccessStatusCode) throw ModuleGateway.Failure(Source, response);
         try
         {
             var html = await response.Content.ReadAsStringAsync(ct);
-            return string.IsNullOrWhiteSpace(html) ? SourceAnswer<string>.NotFound : SourceAnswer<string>.Ok(html);
+            var outputs = response.Headers.TryGetValues("X-Design-Outputs", out var values) ? string.Join(",", values).Trim() : null;
+            var perView = !string.IsNullOrEmpty(outputs) && !outputs.Equals("responsive", StringComparison.OrdinalIgnoreCase);
+            return (string.IsNullOrWhiteSpace(html) ? SourceAnswer<string>.NotFound : SourceAnswer<string>.Ok(html), perView);
         }
         catch (Exception e) when (e is HttpRequestException or IOException)
         {

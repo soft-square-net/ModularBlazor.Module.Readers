@@ -109,3 +109,21 @@ public sealed class PostRemovedHandler(IReadersStore store, TimeProvider clock) 
             row.Request(ExportPriority.Event, clock.GetUtcNow());
     }
 }
+
+/// <summary>
+/// <c>contentdesigner.design-published.v1</c>: the rendered pages of a post changed. The export is what this module keeps of
+/// them (the Mobile page, whatever <c>outputs</c> says), so a post that is public is exported again; the event's data is not
+/// trusted, the export asks ContentDesigner again (a design may be published before the post is, or outlive it).
+/// </summary>
+public sealed class DesignPublishedHandler(IReadersStore store, TimeProvider clock) : IIntegrationEventHandler
+{
+    // outputs is read by no one here: a design with a page per view and a responsive one both change the same stored page.
+    private sealed record Data(int PostId, string? PublicId, IReadOnlyList<string>? Outputs);
+
+    public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
+    {
+        var data = envelope.Data.Deserialize<Data>(JsonSerializerOptions.Web);
+        if (data is null || data.PostId <= 0 || await store.FindExportAsync(data.PostId, ct) is not { } row) return;
+        if (row.Status is ExportStatus.Published || row.Pending) row.Request(ExportPriority.Event, clock.GetUtcNow());
+    }
+}

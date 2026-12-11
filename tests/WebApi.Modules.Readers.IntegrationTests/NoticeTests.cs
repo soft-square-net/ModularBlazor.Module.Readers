@@ -35,6 +35,33 @@ public sealed class NoticeTests : IDisposable
         (await _lab.ExportAsync(1)).ShouldBe(ExportOutcome.Published);
     }
 
+    [Theory]
+    [InlineData("responsive")]
+    [InlineData("mobile,desktop")]
+    [InlineData(null)]
+    public async Task A_design_published_event_sends_the_post_again_whatever_its_outputs(string? list)
+    {
+        var outputs = list?.Split(',');
+        await _lab.SetUpSiteAsync();
+        await GoLiveAsync();
+        _lab.Events.Sent.Clear();
+
+        await _lab.DeliverAsync(ReadersSubscriptions.DesignPublished, new { postId = 1, publicId = "pid1", change = "published", version = 3, outputs });
+        (await _lab.ExportAsync(1)).ShouldBe(ExportOutcome.Published);
+
+        Upserts.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_design_event_for_a_post_never_public_queues_nothing()
+    {
+        await _lab.SetUpSiteAsync();
+
+        await _lab.DeliverAsync(ReadersSubscriptions.DesignPublished, new { postId = 1, publicId = "pid1", change = "published", version = 1, outputs = new[] { "responsive" } });
+
+        (await _lab.RowAsync(1)).ShouldBeNull();
+    }
+
     [Fact]
     public async Task A_translation_change_sends_the_post_again()
     {
