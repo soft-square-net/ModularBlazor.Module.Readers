@@ -163,7 +163,7 @@ permissions for the whole tenant:
 | `dynamicfields.read` | Which fields are pictures, keywords and authors | No pictures, keywords or authors |
 | `keywords.read` | Keyword labels | No keywords |
 | `taxonomies.read` | Section names from terms | No section from a term |
-| `organization.read` | Section names from units | No section from a unit |
+| `org.read` | Section names from units | No section from a unit |
 
 Published text, rendered views and public files are read anonymously. Content has no permission that only reads every
 post: the one you grant also allows its own action. The module only sends `GET` requests.
