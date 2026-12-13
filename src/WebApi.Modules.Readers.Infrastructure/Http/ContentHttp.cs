@@ -11,8 +11,10 @@ public sealed class ContentHttp(ModuleGateway gateway) : IPublishedContent, ICon
 
     public async Task<PublishedPost?> GetAsync(string publicId, string? culture, CancellationToken ct)
     {
-        var path = $"/api/content/public/{Uri.EscapeDataString(publicId)}";
-        if (!string.IsNullOrEmpty(culture)) path += $"?culture={Uri.EscapeDataString(culture)}";
+        // The culture picks the post's text, and would also pick the language of Content's messages: ui-culture keeps
+        // those English, which is how its "no such published post" is told apart below.
+        var path = $"/api/content/public/{Uri.EscapeDataString(publicId)}?ui-culture=en";
+        if (!string.IsNullOrEmpty(culture)) path += $"&culture={Uri.EscapeDataString(culture)}";
         using var response = await gateway.GetPublicAsync(Source, path, ct);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {

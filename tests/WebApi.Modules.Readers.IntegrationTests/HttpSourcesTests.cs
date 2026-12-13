@@ -96,7 +96,7 @@ public sealed class HttpSourcesTests
         var post = await new ContentHttp(gateway).GetAsync("pid1", "ar", Ct);
 
         post!.Title.ShouldBe("T");
-        server.Requests.ShouldBe([("/api/content/public/pid1?culture=ar", null, "acme")]);
+        server.Requests.ShouldBe([("/api/content/public/pid1?ui-culture=en&culture=ar", null, "acme")]);
     }
 
     [Fact]
@@ -105,6 +105,17 @@ public sealed class HttpSourcesTests
         var (gateway, _) = Gateway(_ => Json(HttpStatusCode.NotFound, """{ "detail": "Published Post was not found.", "status": 404 }"""));
 
         (await new ContentHttp(gateway).GetAsync("pid1", null, Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Not_published_is_understood_for_a_right_to_left_culture_too()
+    {
+        // As Content answers: in the language of ui-culture, else of culture.
+        var (gateway, _) = Gateway(request => Json(HttpStatusCode.NotFound, request.RequestUri!.Query.Contains("ui-culture=en")
+            ? """{ "detail": "Published Post was not found.", "status": 404 }"""
+            : """{ "detail": "لم يُعثر على المنشور المنشور.", "status": 404 }"""));
+
+        (await new ContentHttp(gateway).GetAsync("pid1", "ar", Ct)).ShouldBeNull();
     }
 
     [Theory]
