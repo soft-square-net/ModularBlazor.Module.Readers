@@ -1,6 +1,9 @@
 @page "/readers"
 @page "/readers/export"
 @inherits ReadersPageBase
+@using soft.square.net.ModularBlazor.Abstractions.Menus
+@using soft.square.net.Share.All
+@inject IMenuService Menus
 
 @*
   What went to the public side: counts, the resync, and one row per post. "Send as breaking" is a person's explicit
@@ -9,10 +12,14 @@
 
 <PageHeader Title="@L["Public export"]" />
 
-<div class="mud-container rd-page">
-  <header class="rd-header">
-    <p class="mud-typography mud-typography-body1 rd-muted">@L["Published posts are sent, one way, to the public Readers service. Drafts are never sent."]</p>
-    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Refresh"]</button>
+<div class="mud-container rd-page rd-dash">
+  <header class="rd-hero">
+    <div>
+      <p class="rd-eyebrow"><span class="rd-chip rd-live">@L["Public publishing"]</span></p>
+      <h1 class="mud-typography mud-typography-h4">@L["Publishing dashboard"]</h1>
+      <p class="mud-typography mud-typography-body1 rd-muted">@L["Published posts are sent, one way, to the public Readers service. Drafts are never sent."]</p>
+    </div>
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Refresh"]</button>
   </header>
 
   @if (Error is not null)
@@ -37,53 +44,109 @@
       </p>
     }
 
-    <div class="rd-counts">
-      @foreach (var (label, count) in Counts())
+    <div class="rd-kpis">
+      @foreach (var kpi in Kpis())
       {
-        <div class="mud-paper mud-elevation-1 rd-count">
-          <p class="mud-typography mud-typography-body2 rd-muted">@label</p>
-          <p class="mud-typography mud-typography-h5">@count</p>
+        <div class="mud-paper mud-elevation-1 rd-kpi @kpi.Tone">
+          <div class="rd-kpi-head">
+            <p class="mud-typography mud-typography-overline rd-muted">@kpi.Label</p>
+            <span class="rd-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="@kpi.Icon" /></svg></span>
+          </div>
+          <p class="mud-typography mud-typography-h4">@kpi.Count</p>
+          <p class="mud-typography mud-typography-caption rd-muted">@kpi.Note</p>
+          <div class="rd-bar" aria-hidden="true"><span style="inline-size: @Share(kpi.Count, KpiMax)%"></span></div>
         </div>
       }
     </div>
 
-    @if (_status.CanAdminister || _status.Resync is not null)
-    {
+    <div class="rd-split">
       <section class="mud-paper mud-elevation-1 rd-card">
-        <h2 class="mud-typography mud-typography-h6">@L["Resync"]</h2>
-        <p class="mud-typography mud-typography-body2 rd-muted">@L["Sends every published post again, a few at a time. Use it after changing the site's languages, or when the public side lost data."]</p>
-        @if (_status.Resync is { } run)
+        <h2 class="mud-typography mud-typography-h6">@L["Sent by day"]</h2>
+        <p class="mud-typography mud-typography-caption rd-muted">@L["Counted from the posts listed below."]</p>
+        @if (Days().Count == 0)
         {
-          <p class="mud-typography mud-typography-body2">
-            @L["Started {0}: {1} posts queued, {2} still waiting.", When(run.StartedAt), run.Queued, run.Waiting]
-            @(run.Scanning ? L["Still looking for published posts."] : run.Waiting == 0 ? L["Finished."] : "")
-          </p>
-          @if (run.Problem is "denied")
-          {
-            <p class="mud-typography mud-typography-body2 rd-alert" role="status">@L["Content's event feed could not be read: the service account needs content.events for the whole tenant. Only the posts already known were queued."]</p>
-          }
-          else if (run.Problem is not null)
-          {
-            <p class="mud-typography mud-typography-body2 rd-alert" role="status">@L["Content did not answer; the resync goes on when it does."]</p>
-          }
+          <p class="mud-typography mud-typography-body2 rd-muted">@L["Nothing sent yet."]</p>
         }
-        @if (_status.CanAdminister && _status.SiteConfigured)
+        else
         {
-          <div class="rd-actions">
-            @if (_confirmingResync)
+          <ol class="rd-chart">
+            @foreach (var (day, count) in Days())
             {
-              <span role="alert">@L["Send every published post again?"]</span>
-              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ResyncAsync" disabled="@Busy">@L["Start the resync"]</button>
-              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _confirmingResync = false">@L["Cancel"]</button>
+              <li>
+                <span class="mud-typography mud-typography-body2">@count</span>
+                <span class="rd-column" aria-hidden="true"><span style="block-size: @Share(count, Days().Max(d => d.Count))%"></span></span>
+                <bdi dir="ltr" class="mud-typography mud-typography-caption rd-muted">@day</bdi>
+              </li>
             }
-            else
+          </ol>
+        }
+      </section>
+
+      <section class="mud-paper mud-elevation-1 rd-card">
+        <h2 class="mud-typography mud-typography-h6">@L["Site and sync"]</h2>
+        <p class="rd-row mud-typography mud-typography-body2">
+          <span>@L["Site settings"]</span>
+          <span class="rd-chip @(_status.SiteConfigured ? "rd-live" : "rd-waiting")">@(_status.SiteConfigured ? L["Saved"] : L["Not saved"])</span>
+        </p>
+        @foreach (var (culture, count) in Cultures())
+        {
+          <div class="rd-language">
+            <p class="rd-row mud-typography mud-typography-body2"><bdi dir="ltr">@culture</bdi><span>@count</span></p>
+            <div class="rd-bar" aria-hidden="true"><span style="inline-size: @Share(count, _items.Count)%"></span></div>
+          </div>
+        }
+        @if (_status.CanAdminister || _status.Resync is not null)
+        {
+          <div class="rd-resync">
+            <h3 class="mud-typography mud-typography-subtitle1">@L["Resync"]</h3>
+            <p class="mud-typography mud-typography-body2 rd-muted">@L["Sends every published post again, a few at a time. Use it after changing the site's languages, or when the public side lost data."]</p>
+            @if (_status.Resync is { } run)
             {
-              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _confirmingResync = true"
-                      disabled="@(Busy || _status.Resync is { } r && (r.Scanning || r.Waiting > 0))">@L["Resync"]</button>
+              <p class="mud-typography mud-typography-body2">
+                @L["Started {0}: {1} posts queued, {2} still waiting.", When(run.StartedAt), run.Queued, run.Waiting]
+                @(run.Scanning ? L["Still looking for published posts."] : run.Waiting == 0 ? L["Finished."] : "")
+              </p>
+              @if (run.Problem is "denied")
+              {
+                <p class="mud-typography mud-typography-body2 rd-alert" role="status">@L["Content's event feed could not be read: the service account needs content.events for the whole tenant. Only the posts already known were queued."]</p>
+              }
+              else if (run.Problem is not null)
+              {
+                <p class="mud-typography mud-typography-body2 rd-alert" role="status">@L["Content did not answer; the resync goes on when it does."]</p>
+              }
+            }
+            @if (_status.CanAdminister && _status.SiteConfigured)
+            {
+              <div class="rd-actions">
+                @if (_confirmingResync)
+                {
+                  <span role="alert">@L["Send every published post again?"]</span>
+                  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ResyncAsync" disabled="@Busy">@L["Start the resync"]</button>
+                  <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _confirmingResync = false">@L["Cancel"]</button>
+                }
+                else
+                {
+                  <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _confirmingResync = true"
+                          disabled="@(Busy || _status.Resync is { } r && (r.Scanning || r.Waiting > 0))">@L["Resync"]</button>
+                }
+              </div>
             }
           </div>
         }
       </section>
+    </div>
+
+    @if (QuickLinks().Count > 0)
+    {
+      <nav class="rd-tiles" aria-label="@L["Quick links"]">
+        @foreach (var link in QuickLinks())
+        {
+          <a class="mud-paper mud-elevation-1 rd-tile" href="@link.Href">
+            <span class="rd-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9" /></svg></span>
+            <span class="mud-typography mud-typography-subtitle1">@link.LocalTitle</span>
+          </a>
+        }
+      </nav>
     }
 
     <section class="mud-paper mud-elevation-1 rd-card">
@@ -129,7 +192,10 @@
                     }
                     @if (post.Warnings is not null)
                     {
-                      <p class="mud-typography mud-typography-caption rd-problem" dir="auto">@post.Warnings</p>
+                      <details class="rd-details">
+                        <summary class="mud-typography mud-typography-caption">@L["Warnings"]</summary>
+                        <p class="mud-typography mud-typography-caption rd-problem" dir="auto">@post.Warnings</p>
+                      </details>
                     }
                   </td>
                   <td><bdi dir="ltr">@string.Join(", ", post.Cultures)</bdi></td>
@@ -218,13 +284,38 @@
 
   private int LastPage => Math.Max(1, (_total + PageSize - 1) / PageSize);
 
-  private (string Label, int Count)[] Counts() =>
+  private (string Label, int Count, string Note, string Tone, string Icon)[] Kpis() =>
   [
-    (L["Public"], _status!.Published),
-    (L["Removed"], _status.Removed),
-    (L["Waiting"], _status.Pending),
-    (L["Failing"], _status.Failing)
+    (L["Public"], _status!.Published, L["Readers can see these."], "rd-tone-success", "M20 6 9 17l-5-5"),
+    (L["Removed"], _status.Removed, L["Taken off the public site."], "rd-tone-info", "M5 12h14"),
+    (L["Waiting"], _status.Pending, L["Queued to be sent."], "rd-tone-warning", "M12 7v5l3 3M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"),
+    (L["Failing"], _status.Failing, L["Tried again automatically."], "rd-tone-error", "M12 8v5m0 3v.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z")
   ];
+
+  private int KpiMax => Math.Max(_status!.Published, Math.Max(_status.Removed, Math.Max(_status.Pending, _status.Failing)));
+
+  private static int Share(int count, int of) => of <= 0 ? 0 : Math.Min(100, count * 100 / of);
+
+  private List<(string Day, int Count)> Days() =>
+    [.. _items.Where(p => p.LastExportedAt is not null)
+      .GroupBy(p => p.LastExportedAt!.Value.ToLocalTime().Date)
+      .OrderBy(g => g.Key).TakeLast(7)
+      .Select(g => (g.Key.ToString("MM-dd"), g.Count()))];
+
+  private IEnumerable<(string Culture, int Count)> Cultures() =>
+    _items.SelectMany(p => p.Cultures).GroupBy(c => c).OrderByDescending(g => g.Count()).Select(g => (g.Key, g.Count()));
+
+  private static readonly string[] QuickHrefs = ["contents", "contentdesigner", "newsroom/queue", "media", "readers/settings"];
+
+  // Only what the user's own menu offers: a link to a module that is absent or not permitted is never drawn.
+  private List<MenuItem> QuickLinks()
+  {
+    var all = Flatten(Menus.Zone(MenuZones.Main)).ToList();
+    return [.. QuickHrefs.Select(h => all.FirstOrDefault(i => i.Href == h)).OfType<MenuItem>()];
+  }
+
+  private static IEnumerable<MenuItem> Flatten(IEnumerable<MenuNode> nodes) =>
+    nodes.SelectMany(n => Flatten(n.Children).Prepend(n.Item));
 
   private (string Value, string Label)[] Filters() =>
   [
