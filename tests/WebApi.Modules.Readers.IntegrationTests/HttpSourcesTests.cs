@@ -248,7 +248,7 @@ public sealed class HttpSourcesTests
         var (gateway, server) = Gateway(request => Uri.UnescapeDataString(request.RequestUri!.AbsolutePath) switch
         {
             "/api/content/public/authors/ar/منى-علي" => Json(HttpStatusCode.OK,
-                """{ "slug": "منى-علي", "language": "ar", "name": "منى علي", "bio": null, "photoUrl": null, "links": [] }"""),
+                """[{ "slug": "منى-علي", "language": "ar", "name": "منى علي", "bio": null, "photoUrl": null, "links": [] }]""" /* a list, as Content answers */),
             "/api/content/public/authors/ar/nobody" => Json(HttpStatusCode.NotFound, """{ "detail": "No author has this address." }"""),
             _ => Json(HttpStatusCode.NotFound, "")
         });
