@@ -241,4 +241,22 @@ public sealed class HttpSourcesTests
         url.ShouldBe(open ? $"https://files.example.com/api/storage/public/acme/{file}/media" : null);
         server.Requests.Single().Authorization.ShouldBeNull();
     }
+
+    [Fact]
+    public async Task An_author_is_read_anonymously_and_only_Content_says_there_is_none()
+    {
+        var (gateway, server) = Gateway(request => Uri.UnescapeDataString(request.RequestUri!.AbsolutePath) switch
+        {
+            "/api/content/public/authors/ar/منى-علي" => Json(HttpStatusCode.OK,
+                """{ "slug": "منى-علي", "language": "ar", "name": "منى علي", "bio": null, "photoUrl": null, "links": [] }"""),
+            "/api/content/public/authors/ar/nobody" => Json(HttpStatusCode.NotFound, """{ "detail": "No author has this address." }"""),
+            _ => Json(HttpStatusCode.NotFound, "")
+        });
+        var content = new ContentHttp(gateway);
+
+        Assert.Equal("منى علي", (await content.AuthorAsync("منى-علي", "ar", Ct))!.Name);
+        Assert.Null(await content.AuthorAsync("nobody", "ar", Ct));
+        await Assert.ThrowsAsync<SourceUnavailableException>(() => content.AuthorAsync("elsewhere", "ar", Ct));
+        Assert.All(server.Requests, r => Assert.Null(r.Authorization));
+    }
 }

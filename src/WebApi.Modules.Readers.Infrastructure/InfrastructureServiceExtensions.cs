@@ -38,6 +38,7 @@ public static class InfrastructureServiceExtensions
             sp.GetRequiredService<IOptions<ReadersOptions>>()));
         services.AddScoped<ContentHttp>();
         services.AddScoped<IPublishedContent>(sp => sp.GetRequiredService<ContentHttp>());
+        services.AddScoped<IPublicAuthors>(sp => sp.GetRequiredService<ContentHttp>());
         services.AddScoped<IContentRecords>(sp => sp.GetRequiredService<ContentHttp>());
         services.AddScoped<INameSources, NamesHttp>();
         services.AddScoped<IFormatSources, FormatsHttp>();

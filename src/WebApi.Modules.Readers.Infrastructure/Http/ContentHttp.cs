@@ -5,7 +5,7 @@ using soft.square.net.WebApi.Modules.Readers.UseCases.Ports;
 namespace soft.square.net.WebApi.Modules.Readers.Infrastructure.Http;
 
 /// <summary>Content over its HTTP API (<c>/api/content</c>).</summary>
-public sealed class ContentHttp(ModuleGateway gateway) : IPublishedContent, IContentRecords
+public sealed class ContentHttp(ModuleGateway gateway) : IPublishedContent, IContentRecords, IPublicAuthors
 {
     private const string Source = "Content";
 
@@ -20,7 +20,7 @@ public sealed class ContentHttp(ModuleGateway gateway) : IPublishedContent, ICon
         {
             // Only Content's own "there is no such published post" counts. A gateway that cannot route to Content (not
             // installed, restarting) also answers 404, and must never make everything look unpublished.
-            if (await IsContentsAnswerAsync(response, ct)) return null;
+            if (await IsContentsAnswerAsync(response, "Published Post", ct)) return null;
             throw new SourceUnavailableException(Source, "it is not there (404 without Content's own answer)");
         }
         if (!response.IsSuccessStatusCode) throw ModuleGateway.Failure(Source, response);
@@ -31,20 +31,43 @@ public sealed class ContentHttp(ModuleGateway gateway) : IPublishedContent, ICon
             : post;
     }
 
-    private static async Task<bool> IsContentsAnswerAsync(HttpResponseMessage response, CancellationToken ct)
+    private static async Task<bool> IsContentsAnswerAsync(HttpResponseMessage response, string says, CancellationToken ct)
     {
         try
         {
             using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             return problem.RootElement.ValueKind == JsonValueKind.Object
                 && problem.RootElement.TryGetProperty("detail", out var detail) && detail.ValueKind == JsonValueKind.String
-                && detail.GetString()!.Contains("Published Post", StringComparison.OrdinalIgnoreCase);
+                && detail.GetString()!.Contains(says, StringComparison.OrdinalIgnoreCase);
         }
         catch (JsonException)
         {
             return false;
         }
     }
+
+    public async Task<PublicAuthor?> AuthorAsync(string slug, string language, CancellationToken ct)
+    {
+        using var response = await gateway.GetPublicAsync(Source, AuthorsPath(language, "/" + Uri.EscapeDataString(slug)), ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            // As above: only Content's own words withdraw an author.
+            if (await IsContentsAnswerAsync(response, "No author", ct)) return null;
+            throw new SourceUnavailableException(Source, "it is not there (404 without Content's own answer)");
+        }
+        if (!response.IsSuccessStatusCode) throw ModuleGateway.Failure(Source, response);
+        return await ModuleGateway.ReadAsync<PublicAuthor>(Source, response, ct);
+    }
+
+    public async Task<IReadOnlyList<PublicAuthor>> AuthorsAsync(string language, CancellationToken ct)
+    {
+        using var response = await gateway.GetPublicAsync(Source, AuthorsPath(language, ""), ct);
+        if (!response.IsSuccessStatusCode) throw ModuleGateway.Failure(Source, response);
+        return await ModuleGateway.ReadAsync<List<PublicAuthor>>(Source, response, ct);
+    }
+
+    private static string AuthorsPath(string language, string slug) =>
+        $"/api/content/public/authors/{Uri.EscapeDataString(language)}{slug}?ui-culture=en";
 
     // Only the filing: this answer also holds the draft the editors work on, which is never read from it.
     private sealed record FilingWire(string? PublicId, string? CategoryId, IReadOnlyList<string>? Categories, Guid? UnitId);

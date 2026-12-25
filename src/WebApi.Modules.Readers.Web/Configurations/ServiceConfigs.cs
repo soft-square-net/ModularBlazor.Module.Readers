@@ -21,6 +21,7 @@ public static class ServiceConfigs
 
         services.AddScoped<PostExporter>();
         services.AddScoped<ResyncScanner>();
+        services.AddScoped<AuthorExporter>();
 
         // Integration event handlers, by event type; the same types are the manifest's Subscriptions.
         services.AddIntegrationHandler<PostEventHandler>(ReadersSubscriptions.PostChanged);
@@ -32,6 +33,7 @@ public static class ServiceConfigs
         services.AddIntegrationHandler<PostRemovedHandler>(ReadersSubscriptions.PostUnpublished);
         services.AddIntegrationHandler<DesignPublishedHandler>(ReadersSubscriptions.DesignPublished);
         services.AddIntegrationHandler<UnitRenamedHandler>(ReadersSubscriptions.UnitUpdated);
+        services.AddIntegrationHandler<AuthorChangedHandler>(ReadersSubscriptions.AuthorChanged);
 
         services.AddMediatorSourceGen();
         return services;

@@ -1,5 +1,6 @@
 using soft.square.net.WebApi.Modules.Readers.Core.ExportAggregate;
 using soft.square.net.WebApi.Modules.Readers.Core.ResyncAggregate;
+using soft.square.net.WebApi.Modules.Readers.UseCases.Export;
 using soft.square.net.WebApi.Modules.Readers.UseCases.Ports;
 
 namespace soft.square.net.WebApi.Modules.Readers.UseCases.Exports;
@@ -30,11 +31,11 @@ public sealed class RequestExportHandler(IReadersStore store, IAccessScopes acce
     }
 }
 
-/// <summary>Sends every published post of the tenant again, a few at a time.</summary>
+/// <summary>Sends every published post of the tenant again, a few at a time, and the published author records.</summary>
 public sealed record StartResyncCommand : ICommand<Result<ResyncDto>>;
 
 public sealed class StartResyncHandler(
-    IReadersStore store, IReadRepository<PostExport> exports, IAccessScopes access, TimeProvider clock)
+    IReadersStore store, IReadRepository<PostExport> exports, AuthorExporter authors, IAccessScopes access, TimeProvider clock)
     : ICommandHandler<StartResyncCommand, Result<ResyncDto>>
 {
     private static readonly TimeSpan Pause = TimeSpan.FromMinutes(1);
@@ -44,7 +45,7 @@ public sealed class StartResyncHandler(
         if (!await access.IsTenantWideAsync(ReadersPermissions.Admin, ct))
             return Result<ResyncDto>.Forbidden(AccessExtensions.TenantWideOnly);
         if (access.UserId is not { } user) return Result<ResyncDto>.Unauthorized();
-        if (await store.SiteAsync(ct) is null) return Result<ResyncDto>.Conflict("Save the site settings first.");
+        if (await store.SiteAsync(ct) is not { } site) return Result<ResyncDto>.Conflict("Save the site settings first.");
 
         var now = clock.GetUtcNow();
         var run = await store.ResyncAsync(ct);
@@ -71,6 +72,14 @@ public sealed class StartResyncHandler(
             queued++;
         }
         run.Add(queued);
+        try
+        {
+            await authors.SendAllAsync(site.Values, ct);
+        }
+        catch (SourceUnavailableException)
+        {
+            // Content is away, or one without author records: the posts go anyway, with the names they carry.
+        }
         await store.SaveAsync(ct);
         return await ResyncStatus.OfAsync(run, exports, ct);
     }

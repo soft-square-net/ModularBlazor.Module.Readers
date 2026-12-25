@@ -52,6 +52,7 @@ Content, ContentDesigner, names (on-prem) ─► Module.Readers ─► outbox �
 | `readers.document-upserted.v1` | عند تصدير منشور منشور: رسالة لكل لغة من لغات الموقع لها نص |
 | `readers.document-removed.v1` | عند خروج المنشور من الجانب العام (كل اللغات أو ترجمة واحدة) |
 | `readers.taxonomy-changed.v1` | عند تغيير اسم وحدة تنظيمية تمثل قسمًا |
+| `readers.author-changed.v1` | عند حفظ سجل كاتب منشور في Content أو سحبه، ومع إعادة المزامنة: الأسماء والنبذة والصورة والروابط والمعرّفات التي تذكره بها المنشورات |
 | `readers.site-settings-changed.v1` | عند حفظ إعدادات الموقع |
 | `readers.breaking.v1` | عندما يختار شخص **إرسال كخبر عاجل** |
 
@@ -59,7 +60,7 @@ Content, ContentDesigner, names (on-prem) ─► Module.Readers ─► outbox �
 للمنشور الواحد، فلا يطبّق المستقبِل رسالة إلا إذا كانت أحدث مما لديه.
 
 تستمع الوحدة إلى `content.post-state-changed.v1` و`content.post-changed.v1` و`content.post-categories-changed.v1`
-و`content.post-unit-changed.v1` و`org.unit-updated.v1`، وإلى `content.post-published.v1` و`content.post-updated.v1`
+و`content.post-unit-changed.v1` و`content.author-changed.v1` و`org.unit-updated.v1`، وإلى `content.post-published.v1` و`content.post-updated.v1`
 و`content.post-unpublished.v1` من نسخة Content التي ترسلها. تضيف الثلاثة الأخيرة:
 
 - تصدير إضافة ترجمة إلى منشور منشور أو حذفها فورًا؛

@@ -30,7 +30,7 @@ Also never sent:
 
 - **User ids and email addresses.** Authors are the names the post itself shows (a field that means `author` or
   `creator`). A value that looks like an address or an id is left out. Content's events name users; the module does not
-  read those fields.
+  read those fields. An author record goes out only while Content gives it to anyone, without the member it is about.
 - **Private files.** A picture is sent only when Storage serves it anonymously. A signed-in file address in a rendered
   view is replaced by the public one, or removed.
 - **Secrets.** The site settings have no secret fields. CDN keys belong to the cloud service's configuration.
@@ -51,6 +51,7 @@ The envelope is the platform's `IntegrationEnvelope`, with `source` = `readers`.
 | `readers.document-upserted.v1` | A published post is exported: one per culture of the site that has text |
 | `readers.document-removed.v1` | The post left the public side (all cultures, or one translation) |
 | `readers.taxonomy-changed.v1` | An Organization unit that is a section was renamed |
+| `readers.author-changed.v1` | A published author record of Content was saved or withdrawn, and with a resync: names, biography, photo, links, and the ids the posts name the author by |
 | `readers.site-settings-changed.v1` | The site settings were saved |
 | `readers.breaking.v1` | Someone chose **Send as breaking** |
 | `readers.concepts-changed.v1` | With each export: the labels (preferred, alternate, hidden, per language) and related ids of the post's Keywords concepts, for the public search |
@@ -72,7 +73,8 @@ order, with names); the Settings page edits the branding, `PUT /api/readers/sett
 grows for a post, so the receiver applies a message only when it is newer than what it has.
 
 The module listens to `content.post-state-changed.v1`, `content.post-changed.v1`,
-`content.post-categories-changed.v1`, `content.post-unit-changed.v1`, `org.unit-updated.v1`, and, from a Content that
+`content.post-categories-changed.v1`, `content.post-unit-changed.v1`, `content.author-changed.v1`,
+`org.unit-updated.v1`, and, from a Content that
 has them, `content.post-published.v1`, `content.post-updated.v1` and `content.post-unpublished.v1`. The last three add:
 
 - a translation added or removed on a published post is exported at once;
