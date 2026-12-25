@@ -16,15 +16,19 @@ public static class ReadersEventTypes
     public const string Breaking = "readers.breaking.v1";
     /// <summary>Keywords concepts' labels and related ids, for the public search (synonyms, concept expansion).</summary>
     public const string ConceptsChanged = "readers.concepts-changed.v1";
+    /// <summary>An author's public record: photo, biography and links, beside the names documents carry.</summary>
+    public const string AuthorChanged = "readers.author-changed.v1";
 
     public static IReadOnlyList<string> All { get; } =
-        [DocumentUpserted, DocumentRemoved, TaxonomyChanged, SiteSettingsChanged, Breaking, ConceptsChanged];
+        [DocumentUpserted, DocumentRemoved, TaxonomyChanged, SiteSettingsChanged, Breaking, ConceptsChanged, AuthorChanged];
 
     public const string SiteSubject = "site";
 
     public static string PostSubject(string publicId) => $"post:{publicId}";
 
     public static string BreakingSubject(string id) => $"breaking:{id}";
+
+    public static string AuthorSubject(string key) => $"author:{key}";
 }
 
 public sealed record NamedRef(string Id, string Name);
@@ -78,6 +82,17 @@ public sealed record TaxonomyChanged(string Kind, string Id, IReadOnlyDictionary
 {
     public const string Section = "section";
 }
+
+/// <summary>
+/// <c>readers.author-changed.v1</c>: an author's whole public record, or its withdrawal. The newest event of a
+/// <see cref="Key"/> (a hash of the record's address) wins. <see cref="Ids"/>: the ids documents name the author by, one for
+/// each of their names (<see cref="ReaderIds.Author"/>).
+/// </summary>
+public sealed record AuthorChanged(string Key, IReadOnlyList<string> Ids, IReadOnlyDictionary<string, string> Names,
+    IReadOnlyDictionary<string, string>? Bios = null, string? PhotoUrl = null, IReadOnlyList<AuthorLinkRef>? Links = null,
+    string? Slug = null, bool Removed = false);
+
+public sealed record AuthorLinkRef(string Label, string Url);
 
 public sealed record CdnSettings(string PurgeKind);
 

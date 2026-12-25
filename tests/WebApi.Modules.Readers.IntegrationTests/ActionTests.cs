@@ -26,7 +26,7 @@ public sealed class ActionTests : IDisposable
     }
 
     private Task<Result<ResyncDto>> StartResyncAsync() => _lab.ScopeAsync(async (context, store) =>
-        await new StartResyncHandler(store, new EfRepository<PostExport>(context), _lab.Access, _lab.Clock)
+        await new StartResyncHandler(store, new EfRepository<PostExport>(context), _lab.AuthorExporter(store), _lab.Access, _lab.Clock)
             .Handle(new StartResyncCommand(), Ct));
 
     private Task<Result<SiteDto>> SaveSiteAsync(int version, string host = "news.example.com", FormatValues? formats = null) =>

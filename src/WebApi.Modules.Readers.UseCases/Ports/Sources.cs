@@ -23,6 +23,20 @@ public interface IPublishedContent
     Task<PublishedPost?> GetAsync(string publicId, string? culture, CancellationToken ct);
 }
 
+/// <summary>A published author record in a language, as Content gives it to anyone (<c>GET /public/authors/{language}</c>).</summary>
+public sealed record PublicAuthor(string Slug, string Language, string Name, string? Bio, string? PhotoUrl, IReadOnlyList<PublicAuthorLink>? Links);
+
+public sealed record PublicAuthorLink(string Label, string Url);
+
+public interface IPublicAuthors
+{
+    /// <summary>The published record at an address, read anonymously; null only when Content itself says there is none.</summary>
+    Task<PublicAuthor?> AuthorAsync(string slug, string language, CancellationToken ct);
+
+    /// <summary>Every published record in a language.</summary>
+    Task<IReadOnlyList<PublicAuthor>> AuthorsAsync(string language, CancellationToken ct);
+}
+
 public enum SourceStatus
 {
     Ok,

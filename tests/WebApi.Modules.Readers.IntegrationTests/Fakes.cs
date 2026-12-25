@@ -113,6 +113,26 @@ public sealed class FakeContent : IPublishedContent, IContentRecords
     }
 }
 
+public sealed class FakeAuthors : IPublicAuthors
+{
+    /// <summary>The published records: by address, then by language.</summary>
+    public Dictionary<string, Dictionary<string, PublicAuthor>> Published { get; } = [];
+    public bool Unavailable { get; set; }
+
+    public void Publish(string slug, params PublicAuthor[] texts) => Published[slug] = texts.ToDictionary(t => t.Language);
+
+    public Task<PublicAuthor?> AuthorAsync(string slug, string language, CancellationToken ct) => Unavailable
+        ? throw new SourceUnavailableException("Content", "it is away")
+        : Task.FromResult(Published.TryGetValue(slug, out var texts) ? texts.GetValueOrDefault(language) ?? texts.Values.First() : null);
+
+    public async Task<IReadOnlyList<PublicAuthor>> AuthorsAsync(string language, CancellationToken ct)
+    {
+        var all = new List<PublicAuthor>();
+        foreach (var slug in Published.Keys) all.Add((await AuthorAsync(slug, language, ct))!);
+        return Unavailable ? throw new SourceUnavailableException("Content", "it is away") : all;
+    }
+}
+
 public sealed class FakeNames : INameSources
 {
     public FieldShape News { get; set; } = new("news", 1,
@@ -200,6 +220,7 @@ public sealed class Lab : IDisposable
     public TestClock Clock { get; } = new();
     public FakeContent Content { get; } = new();
     public FakeNames Names { get; } = new();
+    public FakeAuthors Authors { get; } = new();
     public FakeViews Views { get; } = new();
     public FakeMedia Media { get; } = new();
     public RecordedEvents Events { get; } = new();
@@ -250,6 +271,7 @@ public sealed class Lab : IDisposable
         IIntegrationEventHandler handler = type switch
         {
             ReadersSubscriptions.UnitUpdated => new UnitRenamedHandler(store, new EfRepository<PostExport>(context), Events),
+            ReadersSubscriptions.AuthorChanged => new AuthorChangedHandler(AuthorExporter(store)),
             ReadersSubscriptions.PostCategoriesChanged or ReadersSubscriptions.PostUnitChanged => new PostFiledHandler(store, Clock),
             ReadersSubscriptions.PostPublished or ReadersSubscriptions.PostUpdated => new PostLiveHandler(store, Clock),
             ReadersSubscriptions.DesignPublished => new DesignPublishedHandler(store, Clock),
@@ -267,6 +289,9 @@ public sealed class Lab : IDisposable
     public Task<ExportOutcome> ExportAsync(int postId) => ScopeAsync((_, store) =>
         new PostExporter(store, Content, Content, Names, Views, Media, Events, new ReadersDatabase.TestTenant("acme"), Clock)
             .ExportAsync(postId, Ct));
+
+    public AuthorExporter AuthorExporter(IReadersStore store) =>
+        new(store, Authors, Events, Microsoft.Extensions.Options.Options.Create(Options));
 
     public Task<PostExport?> RowAsync(int postId) => ScopeAsync((_, store) => store.FindExportAsync(postId, Ct));
 
