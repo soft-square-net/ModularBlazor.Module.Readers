@@ -56,7 +56,9 @@ public sealed class ContentHttp(ModuleGateway gateway) : IPublishedContent, ICon
             throw new SourceUnavailableException(Source, "it is not there (404 without Content's own answer)");
         }
         if (!response.IsSuccessStatusCode) throw ModuleGateway.Failure(Source, response);
-        return await ModuleGateway.ReadAsync<PublicAuthor>(Source, response, ct);
+        // Content answers with a list here too, of the one record.
+        return (await ModuleGateway.ReadAsync<List<PublicAuthor>>(Source, response, ct)).FirstOrDefault()
+            ?? throw new SourceUnavailableException(Source, "it answered without the author");
     }
 
     public async Task<IReadOnlyList<PublicAuthor>> AuthorsAsync(string language, CancellationToken ct)
